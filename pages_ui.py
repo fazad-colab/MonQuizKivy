@@ -48,13 +48,16 @@ class FonctionsPages:
         self._page_retour = None
         self._page_ouverte = False
         self._page_courante_active = False        # une page est « en cours » (même masquée par Paramètres, Évolution…)
+        self._drawer_cb = []
+        self._form_cb = {}
 
     # ------------------------------------------------------------------ moteur
     def pages_pretes(self):
         ov = getattr(self, "locky_overlay", None)
         return ov is not None and ov.pret
 
-    def page_menu(self, titre, sous="", sections=None, retour=None, hero=None, cols=1, accueil=False, blocs=None):
+    def page_menu(self, titre, sous="", sections=None, retour=None, hero=None, cols=1, accueil=False, blocs=None,
+                  btns=None, drawer=None, form=None, form_cb=None, infos=None, gros=None, bannieres=None):
         """sections : liste de (titre_de_section, [items]) ; item : dict(t, d, i, col, etat, tag, msg, bar, rang, cb)."""
         if not self.pages_pretes():
             return False
@@ -69,10 +72,14 @@ class FonctionsPages:
             secs.append({"t": titre_sec, "items": sortie})
         self._page_cb = flat
         self._page_retour = retour
+        self._drawer_cb = [d.get("cb") for d in (drawer or [])]
+        self._form_cb = form_cb or {}
         self._page_ouverte = True
         self._page_courante_active = True
-        btns = [{"k": "param", "i": "⚙"}, {"k": "locky", "i": "🦊"}] if accueil else [{"k": "accueil", "i": "🏠"}]
-        p = {"titre": titre, "sous": sous, "retour": bool(retour), "cols": cols, "hero": hero, "secs": secs, "btns": btns, "blocs": blocs}
+        if btns is None:
+            btns = [{"k": "param", "i": "⚙"}, {"k": "locky", "i": "🦊"}] if accueil else [{"k": "accueil", "i": "🏠"}]
+        p = {"titre": titre, "sous": sous, "retour": bool(retour), "cols": cols, "hero": hero, "secs": secs, "btns": btns, "blocs": blocs,
+             "drawer": [{k: v for k, v in d.items() if k != "cb"} for d in (drawer or [])], "form": form, "infos": infos, "gros": gros, "ban": bannieres}
         ov = self.locky_overlay
         ov.regler_mode("pg")
         ov.js("PG.ouvrir(%s)" % json.dumps(p, ensure_ascii=False))
@@ -98,6 +105,20 @@ class FonctionsPages:
                 self._page_executer(self._page_cb[i])
         elif k == "retour":
             self._page_executer(self._page_retour)
+        elif k == "ban":
+            try:
+                i = int(e.get("i", -1))
+            except (TypeError, ValueError):
+                return
+            self._page_executer(lambda: self.primaire_ouvrir_banniere(i))
+        elif k == "drawer":
+            i = int(e.get("i", -1))
+            if 0 <= i < len(self._drawer_cb):
+                self._page_executer(self._drawer_cb[i])
+        elif k == "form":
+            cb = self._form_cb.get(e.get("v"))
+            if cb:
+                cb(e.get("d") or {})                      # la page reste ouverte : le formulaire affiche lui-même les erreurs
         elif k == "btn":
             v = e.get("v")
             if v == "accueil":
@@ -110,7 +131,7 @@ class FonctionsPages:
     def pages_reprendre(self):
         """Fermeture de Paramètres / Évolution / profil de Locky : on revient à la page d'où l'on venait."""
         ov = self.locky_overlay
-        if self._page_courante_active and ov.mode in ("param", "evo", "menu", "calc"):
+        if self._page_courante_active and ov.mode in ("param", "evo", "menu", "calc", "m3d", "atl", "prm", "gra", "etu", "scn"):
             ov.regler_mode("pg")
             return True
         return False
@@ -133,6 +154,7 @@ class FonctionsPages:
     def page_accueil(self):
         n = self._nb_activites_debloquees()
         sections = [
+            ("Mon suivi", [self.atelier_item_accueil()]),
             ("S'entraîner", [
                 {"t": "Entraînement", "d": "Séries de questions à ton rythme, avec chrono et combo.", "i": "🏋️", "col": CYAN,
                  "cb": lambda: self.selectionner_mode("Entraînement")},
@@ -156,12 +178,28 @@ class FonctionsPages:
             ("Mon espace", [
                 {"t": "Salle des rangs & statistiques", "d": "Ton grade, tes badges, tes graphiques et ton rival.", "i": "🏆", "col": AMBRE,
                  "cb": lambda: self.afficher_sous_menu_evolution(None)},
+                {"t": "Scanner un énoncé", "d": "Photographie un exercice : je lis le texte sans internet, puis j'étudie la fonction, je dérive, je résous…", "i": "📷", "col": "#ff2bd6",
+                 "tag": "NOUVEAU", "etat": "new", "cb": lambda: self.page_scanner()},
+                {"t": "Étude de fonctions", "d": "Tape ou colle un énoncé : j'étudie la fonction pas à pas, avec tableau de variations et courbe animée.", "i": "📐", "col": "#ffb000",
+                 "tag": "NOUVEAU", "etat": "new", "cb": lambda: self.page_etude()},
+                {"t": "Graphes", "d": "Trace plusieurs courbes, zoome du bout des doigts, trouve racines, extremums et intersections.", "i": "📈", "col": "#00f0ff",
+                 "tag": "NOUVEAU", "etat": "new", "cb": lambda: self.page_graphes()},
+                {"t": "Atelier de calcul", "d": "Tes propres calculs ligne par ligne, avec un clavier mathématique : chaque étape est vérifiée.", "i": "✍️", "col": VERT,
+                 "cb": lambda: self.page_atelier()},
+                {"t": "Laboratoire 3D", "d": "Fonctions, dérivées, intégrales, suites, séries et théorèmes en 3D animée.", "i": "🧊", "col": MAG, "tag": "NOUVEAU", "etat": "new",
+                 "cb": lambda: self.page_labo3d()},
+                {"t": "Calculatrice", "d": "Scientifique, convertisseur et historique (interdite pendant les défis de calcul mental).", "i": "🧮", "col": VIOLET,
+                 "cb": lambda: self.locky_ouvrir_calculatrice()},
                 {"t": "Avis au développeur", "d": "Dis-nous ce que tu en penses.", "i": "💬", "col": CYAN,
                  "cb": lambda: self.afficher_interface_avis_general(None)},
             ]),
         ]
+        bannieres = None
+        if self.est_primaire():                       # bannières et missions : réservées aux élèves du primaire
+            bannieres = self.primaire_bannieres()
+            sections.insert(0, ("Maths du primaire", [self.primaire_item_accueil()]))
         return self.page_menu("Math Quiz", f"Bienvenue, [b]{self.nom_utilisateur}[/b] : choisis une activité pour commencer.",
-                              sections, hero=self._hero_joueur(), accueil=True)
+                              sections, hero=self._hero_joueur(), accueil=True, bannieres=bannieres)
 
     # ------------------------------------------------------------------ entraînement / examen : cycle puis classe
     def page_niveaux(self):
@@ -265,7 +303,9 @@ class FonctionsPages:
         items = [{"t": c, "d": "Questions adaptées à cette classe", "i": "🎓", "col": VIOLET, "cb": lambda x=c: self.enregistrer_et_continuer(x)}
                  for c in CLASSES_IA]
         return self.page_menu("Assistant IA", f"Salut [b]{getattr(self, 'nom_utilisateur', 'Élève')}[/b], sélectionne d'abord ta classe.",
-                              [("Étape 1 · Ta classe", items)], retour=lambda: self.afficher_menu_principal_modes())
+                              [("Raccourci", [{"t": "Requête & idée personnelle", "d": "Écris librement ce que tu veux travailler.", "i": "💡", "col": VIOLET, "tag": "LIBRE",
+                                              "cb": lambda: self.afficher_formulaire_requete_libre(None)}]), ("Étape 1 · Ta classe", items)],
+                              retour=lambda: self.afficher_menu_principal_modes(), drawer=self._drawer_ia())
 
     def page_ia_modes(self, classe):
         items = [
@@ -273,7 +313,7 @@ class FonctionsPages:
             {"t": "Mode examen", "d": "Examen simple ou sujet type contrôle officiel.", "i": "📝", "col": MAG, "cb": lambda: self.etape_sous_menu_examen()},
         ]
         return self.page_menu("Assistant IA", f"Classe : [b]{classe}[/b]. Choisis le mode de travail.", [("Étape 2 · Le mode", items)],
-                              retour=lambda: self.afficher_menu_ia_parametres(None))
+                              retour=lambda: self.afficher_menu_ia_parametres(None), drawer=self._drawer_ia())
 
     def page_ia_examen(self):
         items = [
@@ -281,12 +321,18 @@ class FonctionsPages:
             {"t": "Sujet type contrôle officiel", "d": "Un sujet complet signé Math Quiz Comores.", "i": "🏛️", "col": AMBRE, "cb": lambda: self.lancer_generation_sujet_entier()},
         ]
         return self.page_menu("Mode examen", "Choisis le format de l'examen.", [("Type d'épreuve", items)],
-                              retour=lambda: self.etape_selection_mode(self.classe_choisie))
+                              retour=lambda: self.etape_selection_mode(self.classe_choisie), drawer=self._drawer_ia())
 
     def page_ia_nombre(self):
         items = [{"t": f"{n} questions", "d": "Examen simple", "i": "🔢", "col": CYAN, "cb": lambda x=n: self.lancer_examen_simple(x)} for n in (10, 20)]
         return self.page_menu("Nombre de questions", "Combien de questions pour cet examen ?", [("Longueur", items)],
-                              retour=lambda: self.etape_sous_menu_examen())
+                              retour=lambda: self.etape_sous_menu_examen(), drawer=self._drawer_ia())
+
+    def _drawer_ia(self):
+        """Menu latéral de l'assistant (bouton ☰) : requête libre, calculatrice, accueil."""
+        return [{"i": "💡", "t": "Requête & idée personnelle", "cb": lambda: self.afficher_formulaire_requete_libre(None)},
+                {"i": "🧮", "t": "Calculatrice", "cb": lambda: self.locky_ouvrir_calculatrice()},
+                {"i": "🏠", "t": "Accueil", "cb": lambda: self.afficher_menu_principal_modes()}]
 
     def page_menu_ia(self):
         items = [

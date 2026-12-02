@@ -366,14 +366,15 @@ var LK=(function(){
   function ev(o){var q=window.__lk_q;if(o.a==='drag'&&o.ph==='m'||o.a==='audio'){var l=q[q.length-1];if(l&&l.a===o.a&&l.ph===o.ph&&l.k===o.k&&l.w===o.w){q[q.length-1]=o;return;}}q.push(o);}
   function $(i){return document.getElementById(i);}
   function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
-  function setMode(m){var pm=mode;mode=m;document.body.className='m-'+m;if(m==='menu')rendre();if(m==='calc')C.maj();if(m==='param'){P.reset();P.rendre(true);}if(m==='evo'){if(pm==='rang')R.evoRendre();else R.evoOuvrir();}if(m!=='rang'&&m!=='rangm')R.stop();}
+  function setMode(m){var pm=mode;mode=m;document.body.className='m-'+m;if(m==='menu')rendre();if(m==='calc')C.maj();if(m==='param'){P.reset();P.rendre(true);}if(m==='evo'){if(pm==='rang')R.evoRendre();else R.evoOuvrir();}if(m==='m3d')M3D.afficher();if(m==='atl')ATL.afficher();if(m==='gra')GRA.afficher();if(m==='etu')ETP.afficher();if(m==='scn')SCN.afficher();if(m==='prm')PRM.afficher();if(m!=='m3d')M3D.arreter();if(m!=='rang'&&m!=='rangm')R.stop();}
   var bt=null;
   function dire(t){
     var b=$('bulle');if(!b)return;
     if(bt){clearTimeout(bt);bt=null;}
-    if(!t||S.cfg.messages===false){b.className='vide';b.textContent='';return;}
+    if(!t||S.cfg.messages===false){b.className='vide';b.textContent='';var f0=$('lkfb');if(f0){f0.className='vide';f0.textContent='';}return;}
     b.textContent=t;b.className='n';
-    bt=setTimeout(function(){b.className='vide';b.textContent='';},5000+Math.random()*2000);   /* le message disparaît après 5 à 7 s */
+    var f=$('lkfb');if(f){f.textContent=t;f.className='n';}
+    bt=setTimeout(function(){b.className='vide';b.textContent='';var g=$('lkfb');if(g){g.className='vide';g.textContent='';}},5000+Math.random()*2000);   /* le message disparaît après 5 à 7 s */
   }
   function chips(l,c,vide){
     if(!l||!l.length)return '<span class="mut">'+vide+'</span>';
@@ -459,11 +460,18 @@ var LK=(function(){
 import param_page as _pp
 import rangs_page as _rp
 import pages_page as _pgp
+import labo3d_page as _l3
+import atelier_page as _at
+import graphes_page as _gr
+import etude_page as _et
+import scanner_page as _sc
+import primaire_page as _pr
+import rappels_page as _rap          # (alias distinct : _rp est déjà la page des Rangs)
 
 
 def page_complete():
     """Document HTML complet (chargé une seule fois dans la WebView de Locky)."""
     return ('<!doctype html><html lang="fr"><head><meta charset="utf-8">'
             '<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">'
-            '<style>' + CSS + _pp.CSS + _rp.CSS + _pgp.CSS + '</style></head><body class="m-avatar">' + HTML + _pp.HTML + _rp.HTML + _pgp.HTML +
-            '<script>' + JS + _pp.JS + _rp.JS + _pgp.JS + '</script></body></html>')
+            '<style>' + CSS + _pp.CSS + _rp.CSS + _pgp.CSS + _l3.CSS + _at.CSS + _gr.CSS + _et.CSS + _sc.CSS + _pr.CSS + _rap.CSS + '</style></head><body class="m-avatar">' + HTML + _pp.HTML + _rp.HTML + _pgp.HTML + _l3.HTML + _at.HTML + _gr.HTML + _et.HTML + _sc.HTML + _pr.HTML + _rap.HTML +
+            '<script>' + JS + _pp.JS + _rp.JS + _pgp.JS + _l3.JS + _at.JS + _gr.JS + _et.JS + _sc.JS + _pr.JS + _rap.JS + '</script></body></html>')

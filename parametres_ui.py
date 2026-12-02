@@ -143,7 +143,7 @@ class FonctionsParametres:
         ov.regler_mode("avatar")                          # on ferme la page, puis on ouvre l'écran demandé
         actions = {
             "compte": lambda: self.afficher_mon_compte(),
-            "donnees": lambda: (self.ouvrir_menu_parametres_legacy(None), self.afficher_donnees_utilisateur(None)),
+            "donnees": lambda: self.afficher_donnees_utilisateur(None) if self.pages_pretes() else (self.ouvrir_menu_parametres_legacy(None), self.afficher_donnees_utilisateur(None)),
             "infos": lambda: self.afficher_infos_perso(),
             "copier_id": lambda: self.copier_identifiant(),
             "suppr_ligne": lambda: self.supprimer_mes_donnees_en_ligne(),
@@ -162,6 +162,8 @@ class FonctionsParametres:
 
     # ================================================================= informations personnelles
     def afficher_infos_perso(self):
+        if self.page_infos_perso():
+            return
         self._ecran("Informations personnelles", "Choisis ce que tu veux modifier.", 0.14)
         L = self.interaction_layout
         L.add_widget(bouton("Nom, classe, âge, sexe", PANEL2, lambda: self.afficher_formulaire_modification_infos(None), neon=AMBRE))
@@ -182,6 +184,8 @@ class FonctionsParametres:
         return self.interaction_layout, etiquette("", taille="14sp")
 
     def afficher_modifier_mdp(self):
+        if self.page_modifier_mdp():
+            return
         L, msg = self._ecran_formulaire("Changer le mot de passe", "Saisis ton mot de passe actuel puis le nouveau.")
         f_old = self._champ_mdp("Mot de passe actuel")
         f_new = self._champ_mdp("Nouveau mot de passe (6 caractères minimum)")
@@ -210,6 +214,8 @@ class FonctionsParametres:
         self._fixer_hauteur()
 
     def afficher_modifier_email(self):
+        if self.page_modifier_email():
+            return
         L, msg = self._ecran_formulaire("Changer l'e-mail", f"E-mail actuel : {self.email_utilisateur or '—'}\n"
                                         "Un code de vérification sera envoyé à la nouvelle adresse.")
         f_mail = champ("Nouvelle adresse e-mail")
@@ -241,6 +247,8 @@ class FonctionsParametres:
         self._fixer_hauteur()
 
     def afficher_modifier_ile(self):
+        if self.page_modifier_ile():
+            return
         L, msg = self._ecran_formulaire("Changer l'île", f"Île actuelle : {self.ile_utilisateur or '—'}")
         etat = {"ile": self.ile_utilisateur}
         L.add_widget(self._selecteur_ile(etat))

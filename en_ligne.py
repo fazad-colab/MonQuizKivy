@@ -49,6 +49,7 @@ except Exception:  # pragma: no cover
 
 DOSSIER = os.path.dirname(os.path.abspath(__file__))
 URL_PAR_DEFAUT = "https://fazadnassur.pythonanywhere.com/"
+from reseau_utils import MSG_PANNE, texte_propre, est_panne_serveur
 LETTRES = "ABCDEFGH"
 
 # ---------------------------------------------------------------- palette « dark web »
@@ -242,7 +243,7 @@ class FonctionsEnLigne:
         self.lbl_banner.bind(size=lambda i, v: setattr(i, "text_size", v))
         self.btn_banner = Button(text="Activer Internet", font_size="13sp", bold=True, size_hint=(None, 1), width=dp(140),
                                  background_normal="", background_color=(0.0, 0.7, 0.8, 1))
-        self.btn_banner.bind(on_release=lambda *_: self.ouvrir_reglages_internet())
+        self.btn_banner.bind(on_release=lambda *_: self._banner_action())
         self.banner_reseau.add_widget(self.lbl_banner)
         self.banner_reseau.add_widget(self.btn_banner)
         self.main_layout.add_widget(self.banner_reseau, index=len(self.main_layout.children))
@@ -254,7 +255,8 @@ class FonctionsEnLigne:
         self.btn_copy_id.bind(on_release=lambda *_: self.copier_identifiant())
         self.info_layout.add_widget(self.btn_copy_id)
 
-        Clock.schedule_once(lambda dt: self._ping_reseau(0), 0.5)
+        Clock.schedule_once(lambda dt: self.reveiller_serveur(), 0.3)
+        Clock.schedule_once(lambda dt: getattr(self, "rappels_appliquer", lambda: None)(), 6.0)      # notifications : (re)programmées à chaque démarrage
         Clock.schedule_interval(self._ping_reseau, 6.0)
         Clock.schedule_interval(lambda dt: self.synchroniser_profil(), 120.0)
         Clock.schedule_once(self._verifier_consentement, 3.0)
@@ -297,22 +299,27 @@ class FonctionsEnLigne:
             h["Authorization"] = "Bearer " + jeton
         return h
 
-    def api(self, chemin, corps=None, ok=None, err=None, timeout=5, jeton=None):
+    def api(self, chemin, corps=None, ok=None, err=None, timeout=5, jeton=None, err_serveur=None):
         def _ok(req, res):
             if isinstance(res, (str, bytes)):
                 try:
                     res = json.loads(res)
                 except Exception:
-                    res = {"status": "error", "message": "réponse illisible"}
+                    res = {"status": "error", "message": texte_propre(res, "réponse illisible")}
             if isinstance(res, dict) and res.get("status") == "error":
-                if err:
+                if err_serveur:                      # le serveur a bien répondu : c'est un refus, pas une panne réseau
+                    err_serveur(res.get("message", "erreur"))
+                elif err:
                     err(res.get("message", "erreur"))
                 return
             if ok:
                 ok(res)
 
         def _ko(req, e):
-            msg = e.get("message", "erreur serveur") if isinstance(e, dict) else str(e)
+            msg = texte_propre(e.get("message", "erreur serveur") if isinstance(e, dict) else e)
+            if isinstance(e, dict) and err_serveur and "session" not in str(msg).lower():
+                err_serveur(msg)
+                return
             if isinstance(e, dict) and "session" in str(e.get("message", "")).lower() and getattr(self, "jeton_compte", ""):
                 self.jeton_compte = ""              # jeton refusé : il faudra se reconnecter
                 try:
@@ -334,10 +341,54 @@ class FonctionsEnLigne:
 
     def _ping_reseau(self, dt):
         ident = getattr(self, "identifiant_joueur", "") or ""
-        self.api("/api/ping" + (f"?id={ident}" if ident else ""), ok=lambda r: self._maj_reseau(True),
-                 err=lambda m: self._maj_reseau(False), timeout=4)
+        def succes(r):
+            self.serveur_panne = False
+            self._maj_reseau(True)
+
+        def echec(m):
+            self.serveur_panne = est_panne_serveur(m)
+            self._maj_reseau(False)
+        self.api("/api/ping" + (f"?id={ident}" if ident else ""), ok=succes, err=echec,
+                 timeout=4 if self.en_ligne else 12)          # un serveur qui se réveille peut mettre plus de 4 s
+
+    def reveiller_serveur(self):
+        """Au démarrage : envoie sans attendre des requêtes au serveur (réveil, première connexion lente), puis réessaie
+        à 3, 9, 21 et 41 secondes tant qu'il n'a pas répondu."""
+        self._reveil_essais = 0
+
+        def tente(dt):
+            if self.en_ligne is True or self._reveil_essais >= 5:
+                return
+            self._reveil_essais += 1
+            self._ping_reseau(0)
+            Clock.schedule_once(tente, (3, 6, 12, 20)[min(self._reveil_essais - 1, 3)])
+        tente(0)
+
+    def on_resume(self):
+        """Retour dans l'application (écran rallumé, autre app quittée) : on vérifie le serveur tout de suite."""
+        self.reveiller_serveur()
+        envoi = getattr(self, "atelier_sync", None)
+        if envoi:
+            Clock.schedule_once(lambda dt: envoi(), 2.5)
+        Clock.schedule_once(lambda dt: getattr(self, "rappels_appliquer", lambda: None)(), 4.0)
+
+    def _banner_texte(self):
+        """Texte du bandeau : « pas d'Internet » ou « serveur indisponible » (deux situations différentes)."""
+        if not hasattr(self, "lbl_banner"):
+            return
+        panne = getattr(self, "serveur_panne", False)
+        self.lbl_banner.text = "Serveur indisponible, nouvel essai automatique" if panne else "Pas de connexion Internet"
+        self.btn_banner.text = "Réessayer" if panne else "Activer Internet"
+
+    def _banner_action(self):
+        if getattr(self, "serveur_panne", False):
+            self.toast("Je réessaie de joindre le serveur…")
+            self._ping_reseau(0)
+        else:
+            self.ouvrir_reglages_internet()
 
     def _maj_reseau(self, connecte):
+        self._banner_texte()
         avant = self.en_ligne
         self.en_ligne = connecte
         if avant == connecte:
@@ -348,6 +399,12 @@ class FonctionsEnLigne:
                 SoundManager.play("connexion")
                 self.toast("Connexion rétablie")
             self.synchroniser_profil(force=True)
+            envoi = getattr(self, "atelier_sync", None)      # envoie les solutions mises en attente hors ligne
+            if envoi:
+                try:
+                    envoi()
+                except Exception:
+                    pass
         else:
             self._montrer_banner(True)
             SoundManager.play("deconnexion")
@@ -377,6 +434,9 @@ class FonctionsEnLigne:
 
     def _popup_hors_ligne(self):
         if self.en_ligne:
+            return
+        if getattr(self, "serveur_panne", False):             # Internet fonctionne : c'est le serveur qui est en panne
+            self.toast(MSG_PANNE)
             return
         c = BoxLayout(orientation="vertical", padding=dp(14), spacing=dp(10))
         c.add_widget(etiquette("Tu n'as pas de connexion Internet.\n\nTu peux jouer hors-ligne (entraînement, examen, "
@@ -675,7 +735,7 @@ class FonctionsEnLigne:
 
         def tester():
             self.url_serveur = inp.text.strip().rstrip("/") or URL_PAR_DEFAUT
-            self.api("/api/ping", ok=lambda r: self.toast("Serveur joignable ✔"), err=lambda m: self.toast("Injoignable : " + str(m)))
+            self.api("/api/ping", ok=lambda r: self.toast("Serveur joignable ✔"), err=lambda m: self.toast(str(m) if est_panne_serveur(m) else "Injoignable : " + str(m)))
 
         def enregistrer():
             self.url_serveur = inp.text.strip().rstrip("/") or URL_PAR_DEFAUT

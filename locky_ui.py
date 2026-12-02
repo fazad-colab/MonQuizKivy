@@ -101,8 +101,8 @@ class LockyOverlay:
                 st.setJavaScriptEnabled(True)
                 st.setDomStorageEnabled(True)
                 st.setAllowFileAccess(True)
-                st.setAllowFileAccessFromFileURLs(True)
-                st.setAllowUniversalAccessFromFileURLs(True)
+                st.setAllowFileAccessFromFileURLs(False)
+                st.setAllowUniversalAccessFromFileURLs(False)
                 st.setSupportZoom(False)
                 st.setBuiltInZoomControls(False)
                 p = FLP(1, 1)
@@ -241,12 +241,14 @@ class LockyOverlay:
         if m.get_root_window() is None or m.parent is not getattr(self.app, "root_layout", None):
             return None                                    # intro / écran où Locky n'est pas sur le plateau principal
         W, H = Window.width, Window.height
-        if self.mode in ("menu", "param", "evo", "pg"):
+        if self.mode in ("menu", "param", "evo", "pg", "m3d", "atl", "prm", "gra", "etu", "scn"):
             return 0, 0, W, H                                  # pages principales : tout l'écran
         if self.mode == "rang":
             return 0, 0, W, H                                  # popup de promotion plein écran
         if self.mode == "rangm":
             return dp(6), H - dp(138), W - dp(12), dp(128)     # bandeau compact en haut (entraînement)
+        if self.mode == "calc" and self.app._page_courante_active:
+            return 0, 0, W, H                                  # ouverte depuis un menu : page entière
         if self.mode == "calc":
             w, h = W - dp(20), dp(340)                        # compacte : la question reste visible
             x, y = self.calc_pos or (dp(10), dp(64))          # déplaçable : on la saisit par son en-tête
@@ -460,6 +462,8 @@ class FonctionsLocky:
             self.toast(raison) if hasattr(self, "toast") else None
             return
         if self.locky_overlay.pret:
+            plein = "true" if self._page_courante_active else "false"
+            self.locky_overlay.js("document.documentElement.toggleAttribute('data-plein',%s)" % plein)
             self.locky_overlay.regler_mode("calc")
         else:
             self._locky_calc_kivy()
@@ -494,6 +498,18 @@ class FonctionsLocky:
                 self.locky_overlay.regler_mode("avatar")
         elif a == "pg":
             self.pages_evenement(e)
+        elif a == "atl":
+            self.atelier_evenement(e)
+        elif a == "prm":
+            self.primaire_evenement(e)
+        elif a == "rap":
+            self.rappels_evenement(e)
+        elif a == "gra":
+            self.graphes_evenement(e)
+        elif a == "etu":
+            self.etude_evenement(e)
+        elif a == "scn":
+            self.scanner_evenement(e)
         elif a == "calc":
             self.locky_ouvrir_calculatrice()
         elif a == "coin":

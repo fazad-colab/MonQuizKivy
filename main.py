@@ -13,6 +13,14 @@ from locky_ui import FonctionsLocky
 from parametres_ui import FonctionsParametres
 from rangs_ui import FonctionsRangs
 from pages_ui import FonctionsPages
+from compte_pages import FonctionsComptePages
+from labo3d_ui import FonctionsLabo3D
+from atelier_ui import FonctionsAtelier
+from primaire_ui import FonctionsPrimaire
+from rappels_ui import FonctionsRappels
+from graphes_ui import FonctionsGraphes
+from etude_ui import FonctionsEtude
+from scanner_ui import FonctionsScanner
 from latex_utils import latex_vers_texte, texte_vers_latex
 from modules_defis import generer_activite, generer_casse_tete, TYPES_CASSE_TETE
 from html import escape
@@ -227,7 +235,7 @@ class DraggableMascot(FloatLayout):
         anim.start(self)
 
 # ___CLASS PRINCIPAL ___
-class FixedDynamicQuizApp(FonctionsPages, FonctionsRangs, FonctionsParametres, FonctionsLocky, FonctionsComptes, FonctionsEnLigne, App):
+class FixedDynamicQuizApp(FonctionsScanner, FonctionsEtude, FonctionsGraphes, FonctionsRappels, FonctionsPrimaire, FonctionsAtelier, FonctionsLabo3D, FonctionsComptePages, FonctionsPages, FonctionsRangs, FonctionsParametres, FonctionsLocky, FonctionsComptes, FonctionsEnLigne, App):
     def build(self):
 
         if Window:
@@ -1062,6 +1070,8 @@ body {{ margin: 0; padding: 12px; font-family: sans-serif; font-size: 19px; line
         popup_aide.open()
 
     def afficher_donnees_utilisateur(self, instance):
+        if self.page_donnees():
+            return
         self.layout_parametres.clear_widgets()
         with self.layout_parametres.canvas.before:
             Color(0, 0, 0, 0.95)
@@ -1162,6 +1172,8 @@ body {{ margin: 0; padding: 12px; font-family: sans-serif; font-size: 19px; line
 
     def afficher_formulaire_modification_infos(self, instance):
         self.fermer_menu_parametres(None)
+        if self.page_modifier_infos():
+            return
         self.interaction_layout.clear_widgets()
         self.scroll_texte.size_hint_y = 0.15
         self.scroll_interaction.size_hint_y = 0.85
@@ -1169,8 +1181,8 @@ body {{ margin: 0; padding: 12px; font-family: sans-serif; font-size: 19px; line
         self.info_label.text = "Modifier vos informations"
         self.question_label.text = "Saisissez vos nouvelles informations ci-dessous :"
 
-        self.liste_niveaux_valides = ["1ère année", "2ème année", "3ème année", "6ème", "5ème", "4ème", "3ème", "2nde", "1ère", "Terminale"]
-        self.liste_classes_valides = ["MPC", "Collège", "Lycée"]
+        self.liste_niveaux_valides = ["CP", "CE1", "CE2", "CM1", "CM2", "1ère année", "2ème année", "3ème année", "6ème", "5ème", "4ème", "3ème", "2nde", "1ère", "Terminale"]
+        self.liste_classes_valides = ["Primaire", "MPC", "Collège", "Lycée"]
 
         self.input_nom = TextInput(text=str(getattr(self, 'nom_utilisateur', '')), hint_text="Nom d'utilisateur", size_hint_y=None, height=dp(50), background_color=(0.14, 0.09, 0.32, 1), multiline=False)
 
@@ -1623,6 +1635,8 @@ body {{ margin: 0; padding: 12px; font-family: sans-serif; font-size: 19px; line
 
     def afficher_popup_succes_identifiant(self, identifiant_cree):
         """Écran (et non plus un popup) : l'identifiant s'affiche, « Continuer » ouvre le menu."""
+        if self.page_identifiant(identifiant_cree):
+            return
         self._ecran("Compte prêt", "", 0.08)
         L = self.interaction_layout
         L.add_widget(etiquette(f"Félicitations {self.nom_utilisateur} !", taille="22sp", gras=True, couleur=(0.2, 0.9, 0.5, 1)))
@@ -3861,6 +3875,8 @@ body {{ margin: 0; padding: 12px; font-family: sans-serif; font-size: 19px; line
             del self.layout_panneau_menu
 
     def afficher_formulaire_requete_libre(self, instance):
+        if self.page_requete_libre():
+            return
         self.historique_dialogue = []
 
         self.nettoyer_boutons_bas()

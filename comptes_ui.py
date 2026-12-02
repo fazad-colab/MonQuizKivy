@@ -54,6 +54,8 @@ class FonctionsComptes:
         self.afficher_accueil_compte()
 
     def afficher_accueil_compte(self, instance=None):
+        if self.page_accueil_compte():
+            return
         migration = bool(getattr(self, "nom_utilisateur", ""))
         self._ecran(
             "Math Quiz Comores",
@@ -135,6 +137,8 @@ class FonctionsComptes:
 
     # ----------------------------------------------------------- inscription
     def afficher_formulaire_inscription(self):
+        if self.page_inscription():
+            return
         self._ecran("Créer mon compte", "Tous les champs sont obligatoires.", 0.10)
         L = self.interaction_layout
         etat = {"ile": ""}
@@ -190,6 +194,8 @@ class FonctionsComptes:
 
     # ------------------------------------------------------------- connexion
     def afficher_formulaire_connexion(self):
+        if self.page_connexion():
+            return
         self._ecran("Retrouver mon compte",
                     "Saisis exactement les informations de ton inscription.", 0.10)
         L = self.interaction_layout
@@ -236,6 +242,8 @@ class FonctionsComptes:
 
     # ------------------------------------------------------ vérification e-mail
     def afficher_verification_email(self, obligatoire=True, nouveau=True):
+        if self.page_verification(obligatoire, nouveau):
+            return
         self._ecran("Vérification de l'e-mail",
                     "Un code à 6 chiffres vient d'être envoyé à ton adresse e-mail.\nSaisis-le ci-dessous "
                     "(pense à regarder dans les courriers indésirables).", 0.22)
@@ -315,6 +323,8 @@ class FonctionsComptes:
 
     # ------------------------------------------------------------- Mon compte
     def afficher_mon_compte(self, confirmer=False):
+        if self.page_mon_compte(confirmer):
+            return
         self._ecran("Mon compte", "", 0.08)
         L = self.interaction_layout
         if self.jeton_compte:
