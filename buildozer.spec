@@ -27,7 +27,7 @@ android.filename = MathQuizComores-armeabi-v7a.apk
 
 android.use_androidx = True
 android.enable_androidx = True
-android.gradle_dependencies = androidx.core:core:1.12.0,androidx.work:work-runtime:2.9.0
+android.gradle_dependencies = androidx.core:core:1.12.0,androidx.work:work-runtime:2.9.0,com.google.mlkit:text-recognition:16.0.1,com.google.android.gms:play-services-tasks:18.2.0
 # (str) Code Java ajouté à l'application : notifications en arrière-plan (WorkManager), voir java/org/fazad/rappels/
 android.add_src = java
 
