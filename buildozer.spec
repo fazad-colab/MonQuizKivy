@@ -1,5 +1,5 @@
 [app]
-title = Math Quiz Comores — L'Arène des Maths
+title = Math Quiz Comores — Arène des Maths
 package.name = quizapp_comores
 package.domain = org.fazad
 source.dir =.
