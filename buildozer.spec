@@ -21,7 +21,7 @@ icon.filename = badges/logo.png
 
 android.permissions = INTERNET,ACCESS_NETWORK_STATE,POST_NOTIFICATIONS
 android.release_artifact = apk
-android.sign = False
+android.sign = True
 android.debug = False
 android.filename = MathQuizComores-armeabi-v7a.apk
 
