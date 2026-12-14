@@ -117,17 +117,10 @@ class FonctionsComptePages:
     # ------------------------------------------------------------------ connexion
     def page_connexion(self):
         def valider(d):
-            nom = " ".join(d["nom"].split())
-            ident = d["ident"].strip().lower()
             mail = d["email"].strip().lower()
-            ile = VAL_ILE.get(d["ile"], "")
             msg = self._msg()
-            if len(nom) < 2 or not ident or not d["mdp"]:
-                return self._message(msg, "Remplis le nom, l'identifiant et le mot de passe.")
-            if not RE_EMAIL.match(mail):
-                return self._message(msg, "Adresse e-mail invalide.")
-            if not ile:
-                return self._message(msg, "Choisis ton île de résidence.")
+            if not RE_EMAIL.match(mail) or not d["mdp"]:
+                return self._message(msg, "Entre ton adresse e-mail et ton mot de passe.")
 
             def succes(res):
                 self._jeton_attente = res["jeton"]
@@ -137,17 +130,15 @@ class FonctionsComptePages:
                     self._adopter_jeton(res["compte"], nouveau=False)
                 else:
                     self.afficher_verification_email(obligatoire=True, nouveau=False)
-            self._envoyer_compte("/api/connexion", {"nom": nom, "identifiant": ident, "mot_de_passe": d["mdp"], "email": mail, "ile": ile}, msg, succes)
+            self._envoyer_compte("/api/connexion", {"mot_de_passe": d["mdp"], "email": mail}, msg, succes)
 
         form = {"champs": [
-            {"id": "nom", "l": "Ton nom", "ac": "name"},
-            {"id": "ident", "l": "Ton identifiant", "ph": "ex : id123456", "ac": "username"},
-            {"id": "mdp", "l": "Ton mot de passe", "t": "password", "ac": "current-password"},
-            {"id": "email", "l": "E-mail de vérification", "t": "email", "ac": "email"},
-            {"id": "ile", "l": "Île de résidence", "t": "select", "opts": LIBELLES_ILES}],
-            "boutons": [{"k": "go", "l": "ME CONNECTER", "c": "ok"}]}
-        return self.page_menu("Retrouver mon compte", "Saisis [b]exactement[/b] les informations de ton inscription.", form=form,
-                              form_cb={"go": valider}, retour=lambda: self.afficher_accueil_compte(), btns=[])
+            {"id": "email", "l": "Ton adresse e-mail", "t": "email", "ac": "email"},
+            {"id": "mdp", "l": "Ton mot de passe", "t": "password", "ac": "current-password"}],
+            "boutons": [{"k": "go", "l": "ME CONNECTER", "c": "ok"},
+                        {"k": "oubli", "l": "Mot de passe oublié ? E-mail oublié ? Clique ici", "c": "lien"}]}
+        return self.page_menu("Retrouver mon compte", "Saisis ton [b]e-mail[/b] et ton [b]mot de passe[/b] pour retrouver ton compte et ta progression.", form=form,
+                              form_cb={"go": valider, "oubli": lambda d: self.ouvrir_mdp_oublie()}, retour=lambda: self.afficher_accueil_compte(), btns=[])
 
     # ------------------------------------------------------------------ vérification de l'e-mail
     def page_verification(self, obligatoire, nouveau):
@@ -264,6 +255,7 @@ class FonctionsComptePages:
             self.niveau_utilisateur, self.classe_utilisateur = d["niveau"], d["classe"]
             self.age_utilisateur, self.sexe_utilisateur = d["age"], d["sexe"]
             self.sauvegarder_donnees_locales()
+            self.synchroniser_identite()                     # le serveur reçoit aussi le profil (ou le garde en attente hors ligne)
             self._message(msg, "Modifications enregistrées ✔", erreur=False)
         form = {"champs": [
             {"id": "nom", "l": "Nom d'utilisateur", "v": getattr(self, "nom_utilisateur", ""), "ac": "name"},

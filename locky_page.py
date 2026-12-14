@@ -16,12 +16,20 @@ html,body{margin:0;height:100%;background:transparent;overflow:hidden;color:var(
 body.m-avatar #av{display:flex}body.m-menu #menu{display:block}body.m-calc #calc{display:block}
 
 /* ---------- avatar ---------- */
-#av{align-items:center;gap:6px;padding:2px;touch-action:none}
-#img{height:100%;max-width:55%;object-fit:contain;filter:drop-shadow(0 0 8px rgba(0,240,255,.85));touch-action:none}
-#bulle{flex:1;min-width:0;max-height:100%;overflow:hidden;font-size:11px;line-height:1.25;color:var(--ok);font-weight:700;text-align:center;
- padding:6px 8px;background:rgba(7,6,15,.92);border:1px solid rgba(0,240,255,.55);
- clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px);box-shadow:0 0 10px rgba(0,240,255,.35)}
+#av{flex-direction:column;justify-content:flex-end;align-items:flex-start;padding:0;touch-action:none;--off:0px;--sw:90px;--sh:90px}
+#av.bas{justify-content:flex-start}
+#img{order:1;flex:none;width:var(--sw);height:var(--sh);margin-left:var(--off);object-fit:contain;border-radius:18px;border:1px solid rgba(0,240,255,.7);
+ box-shadow:0 0 10px rgba(0,240,255,.6);background:rgba(7,6,15,.6);touch-action:none;-webkit-user-drag:none}
+/* bulle au-dessus de la tête (style familier Free Fire) : petite, avec une pointe vers Locky */
+#bulle{order:0;flex:none;align-self:stretch;max-height:54px;overflow:hidden;margin:0;padding:4px 8px;font-size:11px;line-height:14px;font-weight:700;
+ color:var(--ok);text-align:center;background:rgba(7,6,15,.94);border:1px solid rgba(0,240,255,.65);border-radius:10px;box-shadow:0 0 10px rgba(0,240,255,.35);
+ display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
+#queue{display:none;order:0;flex:none;width:0;height:0;margin-left:calc(var(--off) + var(--sw)/2 - 7px);border-left:7px solid transparent;border-right:7px solid transparent;border-top:7px solid rgba(0,240,255,.65)}
+#bulle:not(.vide)+#queue{display:block}
+#av.bas #img{order:0}#av.bas #queue{order:1;border-top:0;border-bottom:7px solid rgba(0,240,255,.65)}#av.bas #bulle{order:2}
 #bulle.vide{display:none}
+#lkToast{position:fixed;left:50%;bottom:76px;max-width:90%;z-index:9999;padding:10px 16px;font-size:13px;font-weight:700;line-height:1.4;color:#fff;text-align:center;background:rgba(10,90,110,.96);border:1px solid var(--cy);border-radius:14px;box-shadow:0 0 14px rgba(0,240,255,.5);opacity:0;transform:translate(-50%,12px);pointer-events:none;transition:opacity .25s,transform .25s}
+#lkToast.on{opacity:1;transform:translate(-50%,0)}
 @keyframes flash{from{background:rgba(255,43,214,.45)}to{background:rgba(7,6,15,.92)}}
 #bulle.n{animation:flash .6s ease-out}
 
@@ -116,7 +124,8 @@ select{width:100%;padding:10px;margin:4px 0;background:#120e26;color:#fff;border
 """
 
 HTML = r"""
-<div id="av"><img id="img" src="badges/locky.png" alt=""><div id="bulle" class="vide"></div></div>
+<div id="lkToast"></div>
+<div id="av"><div id="bulle" class="vide"></div><div id="queue"></div><img id="img" alt="" draggable="false"></div>
 
 <div id="menu" class="cadre"><div class="int">
   <div class="tete"><div class="t">LOCKY <small>// PROFIL</small></div><div class="bt x" onclick="LK.fermer()">✕</div></div>
@@ -360,6 +369,8 @@ var C=(function(){
 })();
 
 /* =================== LOCKY : avatar, menu, échanges avec Python =================== */
+window.LOCKY_IMG='__LOCKY_IMG__';
+var LOCKY_FB='data:image/svg+xml;utf8,'+encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='18' fill='#0b1730'/><circle cx='50' cy='50' r='34' fill='none' stroke='#00f0ff' stroke-width='4'/><text x='50' y='64' font-size='40' text-anchor='middle' fill='#00f0ff' font-family='monospace' font-weight='bold'>L</text></svg>");
 var LK=(function(){
   var S={cfg:{messages:true,freq:'normal',coin:''},calc:{ok:true,raison:''}},mode='avatar';
   window.__lk_q=[];
@@ -386,7 +397,7 @@ var LK=(function(){
   function rendre(){
     var s=S;
     var tot=s.total||0,rp=tot?s.reussite:0,ec=tot?s.echec:0;
-    var h='<div class="sec"><div class="id"><img src="badges/locky.png"><div><div class="nom">'+esc(s.nom||'Locky')+'</div><div class="niv">NIV. '+(s.niveau||1)+'</div></div></div>'+
+    var h='<div class="sec"><div class="id"><img src="badges/locky.jpeg"><div><div class="nom">'+esc(s.nom||'Locky')+'</div><div class="niv">NIV. '+(s.niveau||1)+'</div></div></div>'+
       '<div class="jl or"><span>CONNEXION QUOTIDIENNE</span><b>'+(s.pts||0)+'/7</b></div>'+palN(s.pts||0,7,'or','g')+'<div class="mut">Progression : '+(s.pts||0)+'/7 — chaque jour de connexion = +1 point ; à 7 points Locky gagne 1 niveau.</div></div>'+
       '<div class="grid2" style="margin-bottom:12px"><div class="kpi o"><b>'+(s.jours||0)+' j</b><span>Jours connectés</span></div><div class="kpi m"><b>'+(s.rp||0)+'</b><span>Points de rang</span></div></div>'+
       '<div class="sec"><h3>Analyse du joueur</h3>'+
@@ -402,18 +413,19 @@ var LK=(function(){
       '<div class="sw" style="display:block"><div style="margin-bottom:6px">Fréquence des messages</div>'+opts('freq',[['calme','Calme'],['normal','Normal'],['bavard','Bavard']])+'</div>'+
       '<div class="sw" style="display:block"><div style="margin-bottom:6px">Position de Locky</div>'+opts('coin',[['hg','↖ Haut gauche'],['hd','↗ Haut droite'],['bg','↙ Bas gauche'],['bd','↘ Bas droite']])+
       '<div class="mut" style="margin-top:6px">Astuce : glisse Locky vers un coin pour le déplacer.</div></div></div>'+
-      '<div class="big'+(s.calc&&s.calc.ok?'':' off')+'" onclick="LK.calc()">🧮 CALCULATRICE'+(s.calc&&s.calc.ok?'':' — INTERDITE')+'</div>'+
+      '<div class="big'+(s.calc&&s.calc.ok?'':' off')+'" onclick="LK.calc()">'+((s.calc&&s.calc.ic)||'🧮')+' '+((s.calc&&s.calc.lib)||'CALCULATRICE')+(s.calc&&s.calc.ok?'':' — INTERDITE')+'</div>'+
       (s.calc&&!s.calc.ok?'<div class="mut" style="text-align:center;margin-top:6px">'+esc(s.calc.raison)+'</div>':'');
     var sc=$('mcorps'),top=sc.scrollTop;sc.innerHTML=h;sc.scrollTop=top;
   }
   /* --- gestes sur l'avatar : tap = menu, double tap = excitation, glisser = changer de coin --- */
   var g=null,tapT=null;
   function sc(e){var d=window.devicePixelRatio||1;return {x:(e.screenX||0)*d,y:(e.screenY||0)*d,ok:!!(e.screenX||e.screenY)};}
+  function pt(s,cx,cy){var d=window.devicePixelRatio||1;return {x:s.x,y:s.y,ok:s.ok?1:0,cx:cx*d,cy:cy*d};}
   function gesteDebut(e){g={x:e.clientX,y:e.clientY,s:sc(e),drag:false};}
   function gesteBouge(e){
     if(!g)return;var dx=e.clientX-g.x,dy=e.clientY-g.y;
-    if(!g.drag&&g.s.ok&&(Math.abs(dx)>10||Math.abs(dy)>10)){g.drag=true;ev({a:'drag',w:'avatar',ph:'s',x:g.s.x,y:g.s.y});}
-    if(g.drag){var s=sc(e);ev({a:'drag',w:'avatar',ph:'m',x:s.x,y:s.y});}
+    if(!g.drag&&(Math.abs(dx)>10||Math.abs(dy)>10)){g.drag=true;var p0=pt(g.s,g.x,g.y);ev({a:'drag',w:'avatar',ph:'s',x:p0.x,y:p0.y,ok:p0.ok,cx:p0.cx,cy:p0.cy});}
+    if(g.drag){var p1=pt(sc(e),e.clientX,e.clientY);ev({a:'drag',w:'avatar',ph:'m',x:p1.x,y:p1.y,ok:p1.ok,cx:p1.cx,cy:p1.cy});}
   }
   function gesteFin(e){
     if(!g)return;var G=g;g=null;
@@ -425,16 +437,18 @@ var LK=(function(){
   }
   function dragEntete(el,w){
     var d=false;
-    el.addEventListener('pointerdown',function(e){if(e.target.closest&&e.target.closest('.bt'))return;var s=sc(e);if(!s.ok)return;d=true;
-      try{el.setPointerCapture(e.pointerId);}catch(x){}ev({a:'drag',w:w,ph:'s',x:s.x,y:s.y});});
-    el.addEventListener('pointermove',function(e){if(!d)return;var s=sc(e);ev({a:'drag',w:w,ph:'m',x:s.x,y:s.y});});
+    el.addEventListener('pointerdown',function(e){if(e.target.closest&&e.target.closest('.bt'))return;var s=pt(sc(e),e.clientX,e.clientY);d=true;
+      try{el.setPointerCapture(e.pointerId);}catch(x){}ev({a:'drag',w:w,ph:'s',x:s.x,y:s.y,ok:s.ok,cx:s.cx,cy:s.cy});});
+    el.addEventListener('pointermove',function(e){if(!d)return;var s=pt(sc(e),e.clientX,e.clientY);ev({a:'drag',w:w,ph:'m',x:s.x,y:s.y,ok:s.ok,cx:s.cx,cy:s.cy});});
     var f=function(){if(d){d=false;ev({a:'drag',w:w,ph:'e'});}};
     el.addEventListener('pointerup',f);el.addEventListener('pointercancel',f);
   }
   document.addEventListener('DOMContentLoaded',function(){
+    var im=$('img');im.onerror=function(){im.onerror=null;im.src=LOCKY_FB;};im.src=window.LOCKY_IMG;
+    var fl=document.querySelector('#lkflot img');if(fl){fl.onerror=function(){fl.onerror=null;fl.src=LOCKY_FB;};fl.src=window.LOCKY_IMG;}
     var a=$('av');
     /* pointer events uniquement : touch + souris émulée envoyaient 2 événements par appui (faux « double tap ») */
-    a.addEventListener('pointerdown',function(e){e.preventDefault();gesteDebut(e);});
+    a.addEventListener('pointerdown',function(e){e.preventDefault();try{a.setPointerCapture(e.pointerId);}catch(x){}gesteDebut(e);});
     a.addEventListener('pointermove',function(e){gesteBouge(e);});
     a.addEventListener('pointerup',function(e){e.preventDefault();gesteFin(e);});
     a.addEventListener('pointercancel',function(){g=null;});
@@ -447,6 +461,8 @@ var LK=(function(){
       if(o.bulle!==undefined){dire(o.bulle);}
       if(mode==='menu')rendre();else if(mode==='param')P.rendre();else if(mode==='evo')R.evoRendre();},
     mode:setMode,dire:dire,etat:function(){return S;},ev:ev,
+    disp:function(o,c,sw,sh){var a=$('av');if(!a)return;a.style.setProperty('--off',o+'px');a.style.setProperty('--sw',sw+'px');a.style.setProperty('--sh',sh+'px');a.classList.toggle('bas',c==='bas');},
+    toast:function(t){var b=$('lkToast');if(!b)return;b.textContent=t;b.classList.add('on');clearTimeout(LK.__th);LK.__th=setTimeout(function(){b.classList.remove('on');},2600);},
     act:function(k){ev({a:'p',k:k});},lien:function(k){ev({a:'lien',k:k});},
     fermer:function(){ev({a:'fermer'});},
     reduire:function(){ev({a:'fermer'});},
@@ -469,9 +485,9 @@ import primaire_page as _pr
 import rappels_page as _rap          # (alias distinct : _rp est déjà la page des Rangs)
 
 
-def page_complete():
+def page_complete(img_uri="badges/locky.jpeg"):
     """Document HTML complet (chargé une seule fois dans la WebView de Locky)."""
     return ('<!doctype html><html lang="fr"><head><meta charset="utf-8">'
             '<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">'
             '<style>' + CSS + _pp.CSS + _rp.CSS + _pgp.CSS + _l3.CSS + _at.CSS + _gr.CSS + _et.CSS + _sc.CSS + _pr.CSS + _rap.CSS + '</style></head><body class="m-avatar">' + HTML + _pp.HTML + _rp.HTML + _pgp.HTML + _l3.HTML + _at.HTML + _gr.HTML + _et.HTML + _sc.HTML + _pr.HTML + _rap.HTML +
-            '<script>' + JS + _pp.JS + _rp.JS + _pgp.JS + _l3.JS + _at.JS + _gr.JS + _et.JS + _sc.JS + _pr.JS + _rap.JS + '</script></body></html>')
+            '<script>' + JS + _pp.JS + _rp.JS + _pgp.JS + _l3.JS + _at.JS + _gr.JS + _et.JS + _sc.JS + _pr.JS + _rap.JS + '</script></body></html>').replace('__LOCKY_IMG__', img_uri)

@@ -74,6 +74,23 @@ body.m-pg #pg{display:block}
 .pgtrans{animation:pgtrans .38s cubic-bezier(.2,.9,.3,1) both}
 @keyframes pgtrans{from{opacity:0;transform:translateX(26px)}to{opacity:1;transform:none}}
 body.m-pg .corps,body.m-evo .corps,body.m-param .corps{padding-bottom:108px}
+#pgDock{position:absolute;left:0;right:0;bottom:0;display:none;align-items:stretch;justify-content:space-around;height:60px;z-index:30;
+ background:linear-gradient(180deg,rgba(10,8,28,.82),rgba(6,5,16,.97));border-top:1px solid rgba(0,240,255,.28);box-shadow:0 -6px 22px rgba(0,0,0,.45);padding-bottom:env(safe-area-inset-bottom,0)}
+#pgDock .dk{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;color:#cfd2f5;font-size:10px;font-weight:700;letter-spacing:.4px;position:relative;
+ -webkit-tap-highlight-color:transparent;transition:transform .12s}
+#pgDock .dk:active{transform:scale(.9);color:#fff}
+#pgDock .dk .di{font-size:21px;line-height:22px;filter:drop-shadow(0 0 6px rgba(0,240,255,.35))}
+#pgDock .dk.q{color:#ff8a9a}
+#pgDock .dk .dn{position:absolute;top:4px;left:calc(50% + 6px);min-width:16px;height:16px;border-radius:8px;background:#ff2bd6;color:#fff;font-size:10px;line-height:16px;text-align:center;padding:0 4px;box-shadow:0 0 8px #ff2bd6}
+#pgConfirm{position:absolute;inset:0;z-index:60;display:none;align-items:center;justify-content:center;background:rgba(3,2,10,.72)}
+#pgConfirm.on{display:flex}
+#pgConfirm .bx{width:min(86%,340px);background:linear-gradient(160deg,#1b0f33,#0b0a1c);border:1px solid rgba(255,43,214,.5);border-radius:16px;padding:18px;box-shadow:0 0 28px rgba(255,43,214,.25)}
+#pgConfirm .ct{font-size:17px;font-weight:800;color:#fff;margin-bottom:6px}
+#pgConfirm .cs{font-size:13px;color:#cfd2f5;line-height:1.45;margin-bottom:14px}
+#pgConfirm .cb{display:flex;gap:10px}
+#pgConfirm button{flex:1;border:0;border-radius:12px;padding:12px 8px;font-size:14px;font-weight:800;color:#fff}
+#pgConfirm .non{background:linear-gradient(135deg,#00b3c2,#0a7fd1)}
+#pgConfirm .oui{background:linear-gradient(135deg,#d6275a,#8e1450)}
 
 /* formulaires */
 .pgform{display:grid;gap:12px;margin-top:4px}
@@ -92,6 +109,7 @@ body.m-pg .corps,body.m-evo .corps,body.m-param .corps{padding-bottom:108px}
 .pgbtn.ok{border-color:#39ff88;background:linear-gradient(90deg,rgba(57,255,136,.28),rgba(0,240,255,.18));box-shadow:0 0 18px rgba(57,255,136,.25)}
 .pgbtn.ko{border-color:#ff3b5c;background:rgba(255,59,92,.12);box-shadow:none}
 .pgbtn.off{opacity:.5}
+.pgbtn.lien{background:none;border:0;box-shadow:none;color:#00f0ff;text-decoration:underline;font:600 14px ui-monospace,monospace;letter-spacing:.02em;padding:12px 4px}
 .pginfo{border:1px solid rgba(0,240,255,.3);border-radius:6px;background:#0b0a1a;margin-bottom:12px}
 .pginfo div{display:flex;justify-content:space-between;gap:12px;padding:12px 14px;border-bottom:1px dashed rgba(255,255,255,.08);font-size:13px}
 .pginfo div:last-child{border:0}
@@ -149,10 +167,12 @@ HTML = r"""
 <div id="pg" class="cadre"><div class="int">
   <div class="tete"><div class="bt" id="pgBack" onclick="PG.retour()">‹</div><div class="bt" id="pgMenuBtn" style="display:none" onclick="PG.drawer(true)">☰</div><div class="t" id="pgTitre">MENU</div><div id="pgBtns"></div></div>
   <div class="corps" id="pgcorps"></div>
+  <div id="pgDock"></div>
   <div id="pgToast"></div>
+  <div id="pgConfirm"><div class="bx"><div class="ct">Quitter l'application ?</div><div class="cs">Ta progression est sauvegardée automatiquement. À bientôt !</div><div class="cb"><button class="non" onclick="PG.confirm(false)">Rester</button><button class="oui" onclick="PG.confirm(true)">Quitter</button></div></div></div>
   <div id="pgDrawer"><div class="voile" onclick="PG.drawer(false)"></div><div class="pan"><h4>MENU RAPIDE</h4><div id="pgDrawerItems"></div></div></div>
 </div></div>
-<div id="lkflot"><div id="lkfb" class="vide"></div><img src="badges/locky.png" alt="Locky" onclick="LK.ev({a:'tap'})"></div>
+<div id="lkflot"><div id="lkfb" class="vide"></div><img alt="Locky" onclick="LK.ev({a:'tap'})"></div>
 """
 
 JS = r"""
@@ -196,6 +216,12 @@ var PG=(function(){
     if(t==='area')return '<label class="fl"><span>'+esc(c.l)+'</span><textarea id="'+id+'" placeholder="'+esc(c.ph||'')+'" maxlength="'+(c.max||1500)+'">'+esc(v)+'</textarea></label>';
     return '<label class="fl"><span>'+esc(c.l)+'</span><input id="'+id+'" type="'+(t==='password'?'password':t)+'" value="'+esc(v)+'" placeholder="'+esc(c.ph||'')+'" autocomplete="'+(c.ac||'off')+'" autocapitalize="off"'+(c.inp?' inputmode="'+c.inp+'"':'')+(c.max?' maxlength="'+c.max+'"':'')+(c.chiffres?' pattern="[0-9]*" oninput="this.value=this.value.replace(/[^0-9]/g,\'\')"':'')+'>'+(t==='password'?'<button type="button" class="oeil" onclick="PG.oeil(\''+id+'\')">👁</button>':'')+'</label>';
   }
+  function dockRendre(){
+    var dk=$('pgDock');if(!dk)return;
+    if(P.dock===false||!(P.dockb&&P.dockb.length)){dk.style.display='none';return;}
+    dk.style.display='flex';
+    dk.innerHTML=P.dockb.map(function(b){return '<div class="dk'+(b.k==='quitter'?' q':'')+'" onclick="PG.dock(\''+b.k+'\')"><span class="di">'+b.i+'</span><span>'+esc(b.l)+'</span>'+(b.n?'<span class="dn">'+b.n+'</span>':'')+'</div>';}).join('');
+  }
   function rendre(){
     $('pgTitre').textContent=(P.titre||'').toUpperCase();
     $('pgMenuBtn').style.display=(P.drawer&&P.drawer.length)?'':'none';
@@ -228,7 +254,7 @@ var PG=(function(){
         b.h.split('\n').filter(function(x){return x.trim();}).map(function(x){return '<p>'+balises(x)+'</p>';}).join('')+'</div></details>';});
       h+='<div class="pgfin" onclick="PG.retour()">J\'AI COMPRIS</div>';
     }
-    var sc=$('pgcorps');sc.classList.remove('pgtrans');void sc.offsetWidth;sc.classList.add('pgtrans');sc.innerHTML=h;sc.scrollTop=0;banInit();
+    var sc=$('pgcorps');sc.classList.remove('pgtrans');void sc.offsetWidth;sc.classList.add('pgtrans');sc.innerHTML=h;sc.scrollTop=0;banInit();dockRendre();
   }
   var banT=null;
   function banInit(){                      // défilement à la main (glisser) ; avance doucement toute seule jusqu'au premier toucher
@@ -257,6 +283,8 @@ var PG=(function(){
       LK.ev({a:'pg',k:'item',i:n});
     },
     retour:function(){LK.ev({a:'pg',k:'retour'});},
+    dock:function(k){if(k==='quitter'){$('pgConfirm').classList.add('on');return;}LK.ev({a:'pg',k:'dock',v:k});},
+    confirm:function(o){$('pgConfirm').classList.remove('on');if(o)LK.ev({a:'pg',k:'dock',v:'quitter_ok'});},
     ban:function(i){LK.ev({a:'pg',k:'ban',i:i});},
     btn:function(k){LK.ev({a:'pg',k:'btn',v:k});},
     toast:toast,

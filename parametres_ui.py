@@ -19,7 +19,7 @@ from kivy.uix.button import Button
 
 from en_ligne import AMBRE, CYAN, PANEL2, ROUGE, VERT, SoundManager, bouton, champ, etiquette
 
-VERSION_APP = "Version Bêta (testeurs)"      # ← à modifier à chaque publication
+VERSION_APP = "Version Bêta (testeurs) — mise à jour de décembre 2026"      # ← à modifier à chaque publication
 
 # Seules ces adresses peuvent être ouvertes depuis la page (la page envoie une clé, jamais une URL).
 LIENS = {
@@ -314,7 +314,9 @@ class FonctionsParametres:
         btn.bind(pos=maj, size=maj)
 
     def creer_icone_ia(self, callback):
-        btn = Button(background_normal="icone_appli/menu.png", background_down="icone_appli/menu.png")
+        from locky_ui import trouver_image
+        _menu = trouver_image("icone_appli", "menu") or "icone_appli/menu.jpeg"
+        btn = Button(background_normal=_menu, background_down=_menu)
         self.habiller_icone_neon(btn, couleur=(1.0, 0.17, 0.84, 1.0))
         btn.bind(on_press=callback)
         return btn

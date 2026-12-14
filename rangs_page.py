@@ -269,8 +269,9 @@ var R=(function(){
     var c=d.clas||{};
     if(c.hors_ligne)return '<div class="stat off">○ Hors ligne : le classement mondial demande une connexion Internet et un compte.<br>Ton rang local : <b>'+esc(cur().n)+'</b> · '+d.total_rp+' RP.</div>';
     if(!c.charge)return '<div class="stat">Chargement du classement…</div>';
+    var copie=c.copie?'<div class="stat off">📴 Hors ligne : classement enregistré le '+esc(c.copie)+'. Il se met à jour dès que tu te reconnectes.</div>':'';
     if(!c.lignes||!c.lignes.length)return '<div class="stat off">Le classement est vide pour le moment.</div>';
-    var h='<div class="stat">⚔️ Top '+c.lignes.length+' des joueurs'+(c.pos?' · <b>tu es #'+c.pos+'</b>':' · tu n\'es pas encore dans le top '+c.lignes.length)+'</div>';
+    var h=copie+'<div class="stat">⚔️ Top '+c.lignes.length+' des joueurs'+(c.pos?' · <b>tu es #'+c.pos+'</b>':' · tu n\'es pas encore dans le top '+c.lignes.length)+'</div>';
     if(c.rival)h+='<div class="rival">🎯 <b>'+esc(c.rival.nom)+'</b> : '+(c.rival.devant?'à <b>'+c.rival.ecart+' RP</b> devant toi.':'<b>'+c.rival.ecart+' RP</b> derrière toi.')+'</div>';
     c.lignes.forEach(function(r){
       var rr={i:0,n:r.rang,t:r.t,v:r.v,b:r.b,col:r.col};

@@ -399,6 +399,11 @@ class FonctionsEnLigne:
                 SoundManager.play("connexion")
                 self.toast("Connexion rétablie")
             self.synchroniser_profil(force=True)
+            for nom_f in ("recup_reessayer", "cache_rafraichir_tout"):        # lien de connexion en attente, données mises en cache : remises à jour
+                try:
+                    getattr(self, nom_f)()
+                except Exception:
+                    pass
             envoi = getattr(self, "atelier_sync", None)      # envoie les solutions mises en attente hors ligne
             if envoi:
                 try:
@@ -412,6 +417,8 @@ class FonctionsEnLigne:
                 Clock.schedule_once(lambda dt: self._popup_hors_ligne(), 1.5)
 
     def _montrer_banner(self, afficher):
+        if afficher and not getattr(self, "reglage", lambda k: True)("alerte_reseau"):
+            afficher = False                      # Paramètres généraux : alerte désactivée
         cible_h = dp(44) if afficher else 0
         Animation(height=cible_h, opacity=1 if afficher else 0, duration=0.25).start(self.banner_reseau)
 
@@ -478,6 +485,12 @@ class FonctionsEnLigne:
             fond = RoundedRectangle(pos=lb.pos, size=lb.size, radius=[dp(14)])
         lb.bind(pos=lambda i, v: setattr(fond, "pos", v), size=lambda i, v: setattr(fond, "size", v))
         self.root_layout.add_widget(lb)
+        ov = getattr(self, "locky_overlay", None)               # une page de Locky couvre l'écran : le toast Kivy serait invisible
+        if ov is not None and getattr(ov, "pret", False) and ov.mode != "avatar" and getattr(ov, "_dernier_layout", None) is not None:
+            try:
+                ov.js("LK.toast(%s)" % json.dumps(str(msg)))
+            except Exception:
+                pass
         a = Animation(opacity=1, duration=0.01) + Animation(opacity=0, duration=0.5, t="in_quad")
         Clock.schedule_once(lambda dt: (a.start(lb), Clock.schedule_once(lambda d: self.root_layout.remove_widget(lb), 0.6)), duree)
 
@@ -641,6 +654,15 @@ class FonctionsEnLigne:
         L.add_widget(bouton("Mes statistiques (ce téléphone)", PANEL2, lambda: self.afficher_tableau_de_bord_stats(None), h=44, font="14sp"))
         L.add_widget(self.bouton_copier_id(44))
 
+        if not self.en_ligne and onglet == "classement" and self.cache_get("classement_joueurs")[0] is not None:
+            donnees, t = self.cache_get("classement_joueurs")              # hors ligne : dernière copie du classement
+            L.add_widget(etiquette(self.bandeau_hors_ligne(t=t), taille="13sp", couleur=(1, 0.75, 0.3, 1)))
+            zone = BoxLayout(orientation="vertical", size_hint=(1, None), spacing=dp(6))
+            L.add_widget(zone)
+            self._remplir_joueurs(zone, donnees.get("classement", []), "Top 20 (copie enregistrée)")
+            L.add_widget(self._retour_accueil_btn())
+            self._fixer_hauteur()
+            return
         if not self.exiger_en_ligne():
             L.add_widget(etiquette("Connecte-toi à Internet et accepte le partage de données pour voir les autres joueurs.", taille="14sp"))
             L.add_widget(self._retour_accueil_btn())
@@ -658,8 +680,9 @@ class FonctionsEnLigne:
             self.api("/api/joueurs/en_ligne", ok=lambda r: self._remplir_joueurs(zone, r.get("joueurs", []),
                      f"{r.get('nombre', 0)} joueur(s) en ligne"), err=lambda m: self._msg_zone(zone, "Erreur : " + str(m)))
         else:
-            self.api("/api/classement", ok=lambda r: self._remplir_joueurs(zone, r.get("classement", []), "Top 20"),
-                     err=lambda m: self._msg_zone(zone, "Erreur : " + str(m)))
+            self.api_cache("/api/classement", "classement_joueurs",
+                           ok=lambda r, hors, t: self._remplir_joueurs(zone, r.get("classement", []), "Top 20" + (" (copie enregistrée)" if hors else "")),
+                           err=lambda m: self._msg_zone(zone, "Erreur : " + str(m)))
         L.add_widget(zone)
         L.add_widget(self._retour_accueil_btn())
         self._msg_zone(zone, "Chargement…" if onglet != "recherche" else "")

@@ -32,34 +32,13 @@ from latex_utils import texte_vers_latex, latex_vers_texte
 from generateurs_latex import REGISTRE as GEN_NATIFS
 from moteur_legacy import MoteurMathematique as _Legacy
 
-PROGRESSION_OFFICIELLE = {
-    "6ème": ["Arithmétiques", "Droites et Segments", "Nombres décimaux", "Les angles", "Fraction", "Triangles",
-             "Organisation des calculs", "Cercle et parallélogramme",
-             "Entier relatifs et nombres décimaux relatifs", "Symétrie centrale et axiale",
-             "Initiation aux calculs littéraux", "Proportionnalité", "Cube – Pavé droit – Cylindre",
-             "Pourcentage et échelle"],
-    "5ème": ["Nombres décimaux relatifs", "Puissance", "Arithmétique", "Distance entre deux points", "Angles",
-             "Fraction", "Calcul littérale", "Notion d’équation", "Symétrie centrale et orthogonale",
-             "Médiatrice d’un segment", "Repérage sur un quadrillage", "Proportionnalité", "Pourcentage et échelle",
-             "Polygone", "Prisme droit", "Pyramide"],
-    "4ème": ["PGDC et PPCM", "Nombres rationnels", "Distance d’un point à une droite", "Secteurs angulaires",
-             "Symétrie centrale et orthogonale", "Projection", "Les triangles", "Cercle", "Outil vectoriel",
-             "Puissance", "Calcul sur les expressions algébriques", "Equation, Intervalle et Inéquation",
-             "Proportionnalité", "Statistique", "Repérage", "Sphère et boule", "Polygone régulier",
-             "Pyramide et cône de révolution"],
-    "3ème": ["Renforcement de capacité", "Racine carrée et Valeur absolue", "Triangle rectangle",
-             "Monôme et polynôme", "Thales", "Equation et Inéquation", "Vecteur et Homothétie", "Repère",
-             "Equation d’une droite", "Application affine", "Système dans IR²", "Statistique",
-             "Angles et Rotation", "Symétrie centrale et Axiale", "Pyramide et cône", "Sujet types"],
-    "2nde": ["Vecteurs et repérage", "Valeur absolue et intervalles"],
-    "1ére": ["Dérivation fonctionnelle", "Polynômes du second degré"],
-    "Terminale": ["Nombres complexes", "Calcul intégral"],
-    "1ére année": ["Cinématique absolue", "Analyse 1", "Analyse 2", "Accélération de Coriolis", "Frenet",
-                   "Régime RLC", "Optique de Descartes", "Théorème du rang", "Développements limités"],
-}
+from programme_officiel import PROGRESSION_OFFICIELLE, PROGRAMME, cle_banque, periodes   # noqa: E402  (programme par trimestre / semestre)
+from selecteur_quiz import SESSION                                                               # noqa: E402  (sélection sans répétition)
+from bv_core import REG                                                                          # noqa: E402
+
 CLASSES = list(PROGRESSION_OFFICIELLE.keys())
 NIVEAUX = {"Collège": ["6ème", "5ème", "4ème", "3ème"], "Lycée": ["2nde", "1ére", "Terminale"],
-           "Université": ["1ére année"]}
+           "Université": ["1ére année", "2éme année"]}
 
 
 def _norm(s):
@@ -218,13 +197,21 @@ class MoteurMathematique:
         return "Lycée"
 
     @staticmethod
-    def generer_question(classe, chapitre=None, index_grade=0, niveau_profil=1, nb_options=4):
+    def generer_question(classe, chapitre=None, index_grade=0, niveau_profil=1, nb_options=4, variante=None, type_variante=None):
         """Renvoie un dict (voir en-tête). Si chapitre est None : chapitre aléatoire de la classe."""
         chapitres = PROGRESSION_OFFICIELLE.get(classe) or PROGRESSION_OFFICIELLE["3ème"]
         if not chapitre:
             chapitre = random.choice(chapitres)
         chapitre = _ALIAS.get(_norm(chapitre), chapitre)
         fd = _facteur(index_grade, niveau_profil)
+
+        # --- nouvelles banques de variantes (50+ par chapitre) : sélection sans répétition dans la session
+        cle = cle_banque(classe, chapitre)
+        if cle in REG:
+            vid, indice, (e, c, faux, x) = SESSION.fabriquer(cle, fd=fd, variante=variante, titre=type_variante)
+            q = _construire(e, c, [c] + list(faux), x, classe, chapitre, index_grade, niveau_profil, deja_latex=True, nb_options=nb_options)
+            q.update({"cle_banque": cle, "indice_variante": indice, "variante": vid, "variante_titre": REG[cle][indice][1]})
+            return q
 
         gen = GEN_NATIFS.get(chapitre) or GEN_NATIFS.get(chapitre.replace("’", "'"))
         if gen is not None:
@@ -236,6 +223,36 @@ class MoteurMathematique:
         return _construire(e, c, o, x, classe, chapitre, index_grade, niveau_profil, deja_latex=False,
                            nb_options=nb_options)
 
+    # --------------------------------------------------------- session : chapitres / variantes
+    @staticmethod
+    def reset_session():
+        """À appeler au début de chaque session (entraînement, examen, multijoueur) : on repart sans historique."""
+        SESSION.reset()
+
+    @staticmethod
+    def choisir_chapitre(classe, stats=None):
+        """Chapitre suivant : plus de chances pour ceux où l'élève se trompe, jamais deux fois le même de suite."""
+        return SESSION.choisir_chapitre(PROGRESSION_OFFICIELLE.get(classe, []), stats)
+
+    @staticmethod
+    def noter(q, correct):
+        """Informe le sélecteur du résultat : une variante ratée reviendra (avec d'autres nombres)."""
+        if isinstance(q, dict):
+            SESSION.noter(q.get("cle_banque"), q.get("indice_variante"), correct)
+
+    @staticmethod
+    def types_de_questions(classe, chapitre):
+        """[(titre, nombre_de_variantes), ...] — pour proposer le choix d'un type de question après le chapitre."""
+        cle = cle_banque(classe, chapitre)
+        out = {}
+        for vid, titre, fn, p in REG.get(cle, []):
+            out[titre] = out.get(titre, 0) + 1
+        return list(out.items())
+
+    @staticmethod
+    def nb_variantes(classe, chapitre):
+        return len(REG.get(cle_banque(classe, chapitre), []))
+
     @staticmethod
     def generer_serie(classe, chapitres, nombre, index_grade=0, niveau_profil=1):
         """Série de questions SANS doublon d'énoncé (mode classe / examen)."""
@@ -243,7 +260,7 @@ class MoteurMathematique:
         vus, serie, essais = set(), [], 0
         while len(serie) < nombre and essais < nombre * 12:
             essais += 1
-            q = MoteurMathematique.generer_question(classe, random.choice(chapitres), index_grade, niveau_profil)
+            q = MoteurMathematique.generer_question(classe, SESSION.choisir_chapitre(chapitres), index_grade, niveau_profil)
             if q["enonce"] in vus:
                 continue
             vus.add(q["enonce"])

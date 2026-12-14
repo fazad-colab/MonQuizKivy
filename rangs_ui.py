@@ -190,11 +190,13 @@ class FonctionsRangs:
     def rangs_charger_classement(self, force=False):
         if time.time() - self._clas_t < 20 and not force:
             return
-        if not getattr(self, "jeton_compte", "") or not getattr(self, "en_ligne", False):
+        if not getattr(self, "jeton_compte", ""):
             self._classement = {"hors_ligne": True}
             return
         self._clas_t = time.time()
-        self.api("/api/classement", ok=self._clas_ok, err=lambda m: setattr(self, "_classement", {"hors_ligne": True}), timeout=8)
+        self.api_cache("/api/classement", "classement_rangs",
+                       ok=lambda r, hors, t: (self._clas_ok(r), self._classement.update({"copie": self._date_courte(t) if hors else ""})),
+                       err=lambda m: setattr(self, "_classement", {"hors_ligne": True}), timeout=8)
 
     def _clas_ok(self, r):
         index = rc.indexer_badges(os.path.join(DOSSIER_APP, "badges"))

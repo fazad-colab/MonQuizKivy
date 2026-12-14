@@ -196,47 +196,32 @@ class FonctionsComptes:
     def afficher_formulaire_connexion(self):
         if self.page_connexion():
             return
-        self._ecran("Retrouver mon compte",
-                    "Saisis exactement les informations de ton inscription.", 0.10)
+        self._ecran("Retrouver mon compte", "Saisis ton e-mail et ton mot de passe.", 0.10)
         L = self.interaction_layout
-        etat = {"ile": ""}
-        f_nom = champ("Ton nom")
-        f_id = champ("Ton identifiant (ex. id123456)")
         f_mdp = self._champ_mdp("Ton mot de passe")
-        f_mail = champ("E-mail de vérification")
+        f_mail = champ("Ton adresse e-mail")
         f_mail.input_type = "mail"
         msg = etiquette("", taille="14sp")
-        L.add_widget(f_nom)
-        L.add_widget(f_id)
+        L.add_widget(f_mail)
         L.add_widget(f_mdp)
         L.add_widget(self._bouton_voir_mdp(f_mdp))
-        L.add_widget(f_mail)
-        L.add_widget(etiquette("Île de résidence :", taille="14sp", align="left"))
-        L.add_widget(self._selecteur_ile(etat))
         L.add_widget(msg)
 
         def valider():
-            nom = " ".join(f_nom.text.split())
-            ident = f_id.text.strip().lower()
             mail = f_mail.text.strip().lower()
-            if len(nom) < 2 or not ident or not f_mdp.text:
-                return self._message(msg, "Remplis le nom, l'identifiant et le mot de passe.")
-            if not RE_EMAIL.match(mail):
-                return self._message(msg, "Adresse e-mail invalide.")
-            if not etat["ile"]:
-                return self._message(msg, "Choisis ton île de résidence.")
+            if not RE_EMAIL.match(mail) or not f_mdp.text:
+                return self._message(msg, "Entre ton adresse e-mail et ton mot de passe.")
 
             def succes(res):
+                self._jeton_attente = res["jeton"]
                 if res.get("connecte"):
-                    self._jeton_attente = res["jeton"]
                     self._adopter_jeton(res["compte"], nouveau=False)
                 else:                                       # e-mail pas encore vérifié
-                    self._jeton_attente = res["jeton"]
                     self.afficher_verification_email(obligatoire=True, nouveau=False)
-            self._envoyer_compte("/api/connexion", {"nom": nom, "identifiant": ident, "mot_de_passe": f_mdp.text,
-                                                    "email": mail, "ile": etat["ile"]}, msg, succes)
+            self._envoyer_compte("/api/connexion", {"mot_de_passe": f_mdp.text, "email": mail}, msg, succes)
 
         L.add_widget(bouton("Me connecter", VERT, valider, h=54, font="18sp", neon=VERT))
+        L.add_widget(bouton("Mot de passe oublié ? E-mail oublié ? Clique ici", PANEL2, self.ouvrir_mdp_oublie, h=44, font="14sp", neon=CYAN))
         L.add_widget(bouton("« Retour", ROUGE, self.afficher_accueil_compte, h=48, neon=ROUGE))
         self._fixer_hauteur()
 
@@ -356,6 +341,10 @@ class FonctionsComptes:
         self.historique_scores = []
         for k in list(self.stats_chapitres):
             self.stats_chapitres[k] = [0, 0]
+        try:
+            self.cache_effacer()                                 # le cache appartient au compte
+        except Exception:
+            pass
         self.rangs_resync()
         self.sauvegarder_donnees_locales()
         self.afficher_accueil_compte()

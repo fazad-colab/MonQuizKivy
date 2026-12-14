@@ -243,8 +243,10 @@ class FonctionsAtelier:
             self._atl_js("ATL.murRes(%s)" % json.dumps({"ok": False, "m": "Connecte-toi à ton compte pour voir le mur des solutions."}))
             return
         q = "/api/defis/mur" + ("?niveau=" + niveau if niveau in ("college", "lycee", "univ") else "")
-        self.api(q, ok=lambda r: self._atl_js("ATL.murRes(%s)" % json.dumps({"ok": True, "l": r.get("solutions", [])})),
-                 err=lambda m: self._atl_js("ATL.murRes(%s)" % json.dumps({"ok": False, "m": "Pas de connexion : réessaie quand tu es en ligne."})), timeout=8)
+        def ok(r, hors, t):
+            self._atl_js("ATL.murRes(%s)" % json.dumps({"ok": True, "l": r.get("solutions", []), "hors": bool(hors), "t": self._date_courte(t) if hors else ""}))
+        self.api_cache(q, "mur:" + (niveau or "tous"), ok=ok,
+                       err=lambda m: self._atl_js("ATL.murRes(%s)" % json.dumps({"ok": False, "m": "Pas de connexion : réessaie quand tu es en ligne."})), timeout=8)
 
     def _mur_voter(self, e):
         try:

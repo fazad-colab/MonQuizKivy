@@ -55,9 +55,45 @@ class FonctionsPrimaire:
         return (getattr(self, "classe_utilisateur", "") == ""
                 or getattr(self, "niveau_utilisateur", "") in NIVEAUX_PRIMAIRE)
 
-    def primaire_niveau(self):
+    def primaire_calcul_niveau(self):
+        """Index 0..4 (CP..CM2) si le PROFIL est de primaire — la calculatrice est alors remplacée par les bâtonnets (CP)
+        ou les opérations posées (CE1..CM2). None pour tous les autres niveaux (calculatrice normale)."""
         n = getattr(self, "niveau_utilisateur", "")
         return NIVEAUX_PRIMAIRE.index(n) if n in NIVEAUX_PRIMAIRE else None
+
+    def outil_calcul_info(self):
+        """(libellé court, icône, description) de l'outil de calcul adapté au profil."""
+        niv = self.primaire_calcul_niveau()
+        if niv is None:
+            return ("CALCULATRICE", "\U0001F9EE", "Scientifique, convertisseur et historique (interdite pendant les défis de calcul mental).")
+        if niv == 0:
+            return ("BÂTONNETS", "\U0001F308", "Ajoute et retire des bâtonnets colorés pour voir ce qui reste.")
+        return ("OPÉRATIONS POSÉES", "\u270F\uFE0F", "Pose ton addition, ta soustraction, ta multiplication ou ta division et trouve la réponse.")
+
+    def outil_calcul_carte(self):
+        """Carte « Calculatrice / Bâtonnets / Opérations posées » de l'accueil : page plein écran pour le primaire."""
+        if self.primaire_calcul_niveau() is not None:
+            ok, raison = self.calculatrice_permise()
+            if not ok:
+                self.toast(raison)
+                return
+            if self.page_outil_calcul():
+                return
+        self.locky_ouvrir_calculatrice()
+
+    def page_outil_calcul(self):
+        """Ouvre l'outil de calcul du primaire (bâtonnets / opérations posées). False si le profil n'est pas de primaire."""
+        niv = self.primaire_calcul_niveau()
+        if niv is None:
+            return False
+        return self.page_primaire({"outil": "calc", "niv": niv})
+
+    def primaire_niveau(self):
+        n = getattr(self, "niveau_utilisateur", "")
+        if n in NIVEAUX_PRIMAIRE:
+            return NIVEAUX_PRIMAIRE.index(n)
+        # élève de niveau supérieur qui garde le primaire visible (Paramètres généraux) : on propose CM2, il peut changer
+        return len(NIVEAUX_PRIMAIRE) - 1 if not self.est_primaire() else None
 
     def _prm_chemin(self, nom):
         return os.path.join(self.user_data_dir, nom)
@@ -124,6 +160,8 @@ class FonctionsPrimaire:
                     self.rappels_maj_etat()
             except Exception:
                 pass
+        elif k == "outil":
+            self._prm_outil_plein = bool(e.get("v"))
         elif k == "rec":
             donner = getattr(self, "_atelier_recompense", None)    # même plafond quotidien que l'Espace Défis
             if donner:

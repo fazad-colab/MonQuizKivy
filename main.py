@@ -9,10 +9,35 @@ import traceback
 from kivy.utils import platform
 from android_math_webview import AndroidMathWebView, LETTRES
 from comptes_ui import FonctionsComptes
+from classes_ui import FonctionsClasses
+from recuperation_ui import FonctionsRecuperation
+from cache_ligne import FonctionsCacheLigne
+from duel_ui import FonctionsDuels
+from defis_classes import generer_activite_classe, generer_casse_tete_classe, nom_activite, nom_casse_tete
 from locky_ui import FonctionsLocky
+try:
+    from locky_ui import trouver_image
+except ImportError:                      # ancien locky_ui.py : version de secours équivalente
+    def trouver_image(dossier, nom):
+        base = os.path.dirname(os.path.abspath(__file__))
+        try:
+            for f in sorted(os.listdir(os.path.join(base, dossier))):
+                st, ext = os.path.splitext(f)
+                if st.lower() == nom.lower() and ext.lower() in (".jpeg", ".jpg", ".png", ".webp"):
+                    return os.path.join(base, dossier, f)
+        except Exception:
+            pass
+        return None
 from parametres_ui import FonctionsParametres
+from reglages_ui import FonctionsReglages
+from raccourci_ui import FonctionsRaccourci
 from rangs_ui import FonctionsRangs
 from pages_ui import FonctionsPages
+from succes_ui import FonctionsSucces
+from boite_ui import FonctionsBoite
+from cours_ui import FonctionsCours
+from programme_ui import FonctionsProgramme
+import succes_core
 from compte_pages import FonctionsComptePages
 from labo3d_ui import FonctionsLabo3D
 from atelier_ui import FonctionsAtelier
@@ -44,7 +69,7 @@ from kivy.uix.scrollview import ScrollView
 from kivy.uix.progressbar import ProgressBar
 from kivy.uix.textinput import TextInput
 from kivy.clock import Clock
-from kivy.graphics import Color, RoundedRectangle, Rectangle, Ellipse
+from kivy.graphics import Color, RoundedRectangle, Rectangle, Ellipse, Line
 from kivy.network.urlrequest import UrlRequest
 from kivy.core.text import LabelBase
 
@@ -75,12 +100,17 @@ FICHES_LATEX = {
 }
 
 
+def icone(nom):
+    """Chemin de icone_appli/<nom>.(jpeg|jpg|png), quelle que soit l'extension réellement présente."""
+    return trouver_image('icone_appli', nom) or 'icone_appli/%s.jpeg' % nom
+
+
 # ___CLASS DU MASCOTTE ___
 class DraggableMascot(FloatLayout):
     def __init__(self, **kwargs):
         super(DraggableMascot, self).__init__(**kwargs)
         self.size_hint = (None, None)
-        self.size = (dp(200), dp(120))
+        self.size = (dp(90), dp(90))                   # petit : il ne cache plus rien
         self.pos = (dp(60), dp(800))
 
         with self.canvas.before:
@@ -89,37 +119,51 @@ class DraggableMascot(FloatLayout):
 
         self.bind(pos=self._update_graphics, size=self._update_graphics)
 
-        self.layout_interne = BoxLayout(
-            orientation='horizontal',
+        self.avatar_img = Image(
+            source=trouver_image('badges', 'locky') or 'badges/locky.jpeg',
             size_hint=(1, 1),
             pos_hint={'x': 0, 'y': 0},
-            padding=dp(0),
-            spacing=dp(0)
+            allow_stretch=True,
+            keep_ratio=True
         )
+        self.add_widget(self.avatar_img)
 
-        self.avatar_img = Image(
-            source='badges/locky.png',
-            size_hint=(None, None),
-            size=(dp(150), dp(150))
-        )
-
+        # bulle de message AU-DESSUS de la tête (comme les familiers de Free Fire), petite et à la taille du texte
         self.bulle_label = Label(
-            text="Prêt pour le défi ?",
-            font_size='12sp',
-            color=(0.3, 0.8, 0.6, 1),
+            text="",
+            font_size='11sp',
+            color=(0.3, 1, 0.6, 1),
             halign='center',
             valign='middle',
-            bold=True
+            bold=True,
+            size_hint=(None, None),
+            text_size=(dp(130), None),
+            opacity=0
         )
-        self.bulle_label.bind(size=lambda s, w: setattr(s, 'text_size', w))
-
-        self.layout_interne.add_widget(self.avatar_img)
-        self.layout_interne.add_widget(self.bulle_label)
-        self.add_widget(self.layout_interne)
+        with self.bulle_label.canvas.before:
+            Color(0.03, 0.02, 0.06, 0.94)
+            self._bulle_fond = RoundedRectangle(radius=[dp(8)])
+            Color(0, 0.94, 1, 0.7)
+            self._bulle_bord = Line(width=1, rounded_rectangle=(0, 0, 1, 1, dp(8)))
+        self.add_widget(self.bulle_label)
+        self.bulle_label.bind(text=self._placer_bulle, texture_size=self._placer_bulle)
+        self.bind(pos=self._placer_bulle, size=self._placer_bulle)
 
         # Locky ne parle plus au hasard : il réagit aux événements (voir locky_ui.FonctionsLocky.locky_signal)
         self._ev_tap = None
         self.is_dragging = False
+
+    def _placer_bulle(self, *args):
+        b = self.bulle_label
+        b.opacity = 1 if (b.text or "").strip() else 0
+        b.size = (b.texture_size[0] + dp(16), b.texture_size[1] + dp(10))
+        x = max(0, min(Window.width - b.width, self.center_x - b.width / 2))
+        y = self.top + dp(4)                                   # au-dessus de la tête
+        if y + b.height > Window.height:                       # pas de place en haut : en dessous
+            y = self.y - b.height - dp(4)
+        b.pos = (x, y)
+        self._bulle_fond.pos, self._bulle_fond.size = b.pos, b.size
+        self._bulle_bord.rounded_rectangle = (b.x, b.y, b.width, b.height, dp(8))
 
     def _update_graphics(self, instance, value):
         self.bg_rect.pos = self.pos
@@ -235,7 +279,7 @@ class DraggableMascot(FloatLayout):
         anim.start(self)
 
 # ___CLASS PRINCIPAL ___
-class FixedDynamicQuizApp(FonctionsScanner, FonctionsEtude, FonctionsGraphes, FonctionsRappels, FonctionsPrimaire, FonctionsAtelier, FonctionsLabo3D, FonctionsComptePages, FonctionsPages, FonctionsRangs, FonctionsParametres, FonctionsLocky, FonctionsComptes, FonctionsEnLigne, App):
+class FixedDynamicQuizApp(FonctionsClasses, FonctionsRecuperation, FonctionsCacheLigne, FonctionsDuels, FonctionsSucces, FonctionsBoite, FonctionsCours, FonctionsProgramme, FonctionsScanner, FonctionsEtude, FonctionsGraphes, FonctionsRappels, FonctionsPrimaire, FonctionsAtelier, FonctionsLabo3D, FonctionsComptePages, FonctionsPages, FonctionsRangs, FonctionsReglages, FonctionsRaccourci, FonctionsParametres, FonctionsLocky, FonctionsComptes, FonctionsEnLigne, App):
     def build(self):
 
         if Window:
@@ -277,6 +321,15 @@ class FixedDynamicQuizApp(FonctionsScanner, FonctionsEtude, FonctionsGraphes, Fo
         self.compte_hors_ligne = False
         self._mode_question = False         # True : la page de quiz occupe tout l'espace libre
         self.init_comptes()
+        self.cache_init()
+        self.recup_init()
+        self.duel_init()
+        self.profil_a_envoyer = False
+        self.succes_init()
+        self.boite_init()
+        self.fiches_latex = FICHES_LATEX
+        self._chapitre_force_next = None
+        self.chapitre_force = None
         self.temps_debut_question = 0.0
         self.question_courante = None
         self.index_correct = 0
@@ -333,7 +386,6 @@ class FixedDynamicQuizApp(FonctionsScanner, FonctionsEtude, FonctionsGraphes, Fo
         # --- PROGRAMME OFFICIEL COMPLET ---
         # programme unique partagé avec le moteur et le serveur (Analyse 1 et Analyse 2 inclus)
         self.progression_officielle = {k: list(v) for k, v in PROGRESSION_OFFICIELLE.items()}
-        self.progression_officielle["2éme année"] = []
 
         # --- DICTIONNAIRE DU FORMULAIRE DE COURS ---
         self.formulaire_cours = {
@@ -402,8 +454,8 @@ class FixedDynamicQuizApp(FonctionsScanner, FonctionsEtude, FonctionsGraphes, Fo
         self.info_label.bind(size=self._update_text_size)
         self.chrono_label = Label(text="", font_size='22sp', bold=True, color=(1, 0.35, 0.35, 1), halign='right', valign='middle')
         self.btn_parametres = Button(
-            background_normal='icone_appli/parametre.png',
-            background_down='icone_appli/parametre.png',
+            background_normal=icone('parametre'),
+            background_down=icone('parametre'),
             size_hint=(None, None),
             size=(dp(50), dp(50)),
             pos_hint={'top': 0.86, 'right': 0.96}
@@ -443,14 +495,26 @@ class FixedDynamicQuizApp(FonctionsScanner, FonctionsEtude, FonctionsGraphes, Fo
         self.root_layout.add_widget(self.mascotte)
         self.charger_donnees_locales()
         self.locky_init()          # Locky au premier plan (surcouche Android) + menu + calculatrice
+        self.raccourci_init()      # petite icône flamboyante d'accès rapide à la calculatrice (bord gauche)
 
         Clock.schedule_interval(self.tenter_synchronisation_file_attente, 15.0)
         self.init_en_ligne()          # réseau, sons, copie d'ID, salles, joueurs
+        self.reglages_appliquer()     # Paramètres généraux : bouton ID, alerte réseau
         self.afficher_ecran_demarrage()
 
         return self.root_layout
 
     def _animer_fond_principal(self, dt):
+        if not self.reglage("fond_anime"):             # Paramètres généraux : fond fixe = batterie économisée
+            if not getattr(self, '_fond_fige', False):
+                self._fond_fige = True
+                for rect, _c in getattr(self, 'cloud_rects', []):
+                    rect.size = (0, 0)
+            return
+        if getattr(self, '_fond_fige', False):
+            self._fond_fige = False
+            for rect, cloud in getattr(self, 'cloud_rects', []):
+                rect.size = (cloud['width'], cloud['height'])
         if hasattr(self, 'cloud_rects'):
             for rect, cloud in self.cloud_rects:
                 cloud['x'] += cloud['speed'] * dt
@@ -501,159 +565,34 @@ body {{ margin: 0; padding: 12px; font-family: sans-serif; font-size: 19px; line
         )
 
     def afficher_ecran_demarrage(self):
+        """Plus d'intro : l'image de démarrage (presplash) est affichée par Android, puis on entre directement dans le menu."""
         self.nettoyer_boutons_bas()
         self.info_layout.opacity = 0
         self.scroll_texte.opacity = 0
         self.scroll_interaction.opacity = 0
 
-        base = os.path.dirname(os.path.abspath(__file__))
-        chemin_video = os.path.join(base,'Intro.mp4')
-        chemin_logo = os.path.join(base, 'badges', 'logo.png')
-        chemin_son = os.path.join(base, 'musiques', 'ouverture', 'Intro.ogg')
-        self._intro_fini = False
-        self._ev_fin_intro = None
-        self._video_intro = None
-        self._son_intro = None
-
-        ecran_intro = FloatLayout()
         if not hasattr(self, 'mascotte') or self.mascotte is None:
-            self.mascotte = DraggableMascot(size=(dp(160), dp(90)), pos=(dp(20), dp(150)))
+            self.mascotte = DraggableMascot(pos=(dp(20), dp(150)))
         if self.mascotte.parent:
             self.mascotte.parent.remove_widget(self.mascotte)
 
+        ecran_intro = FloatLayout()                    # fond noir, retiré tout de suite par aller_au_menu_principal
         with ecran_intro.canvas.before:
             Color(0, 0, 0, 1)
             self.rect_splash = Rectangle(size=ecran_intro.size, pos=ecran_intro.pos)
         ecran_intro.bind(size=lambda inst, val: setattr(self.rect_splash, 'size', val))
         ecran_intro.bind(pos=lambda inst, val: setattr(self.rect_splash, 'pos', val))
         self.main_layout.add_widget(ecran_intro)
+        # on attend que la couche des pages (WebView) soit prête, sinon le menu Kivy de secours s'afficherait
+        debut = time.time()
 
-        if not self._lancer_video_intro(ecran_intro, chemin_video):
-            self._intro_secours(ecran_intro, chemin_logo, chemin_son)
-
-    def _lancer_video_intro(self, ecran, chemin):
-        """Joue badges/intro.mp4 (avec son). Retourne False si la vidéo est absente ou illisible."""
-        if not os.path.exists(chemin):
-            print(f"Vidéo d'intro absente : {chemin}")
-            return False
-        try:
-            from kivy.uix.video import Video
-            video = Video(source=chemin, state='play', options={'eos': 'stop'}, volume=1.0,
-                          allow_stretch=True, keep_ratio=True, size_hint=(1, 1))
-        except Exception as e:
-            print(f"Vidéo d'intro impossible à créer : {e}")
-            return False
-        self._video_intro = video
-        ecran.add_widget(video)
-        video.bind(eos=lambda inst, val: self._fin_intro(ecran) if val else None)
-        # toucher l'écran passe l'intro
-        ecran.bind(on_touch_down=lambda inst, touch: (self._fin_intro(ecran), True)[1])
-
-        def verifier(dt):
-            """Si aucune image n'est décodée après 5 s (codec absent…), on bascule sur Intro.ogg + logo."""
-            if self._intro_fini or self._video_intro is None:
-                return
-            if video.texture is None or video.state != 'play':
-                print("Vidéo d'intro non lisible : secours Intro.ogg")
-                self._abandonner_video(ecran)
-            elif video.duration and video.duration > 0:
-                self._ev_fin_intro = Clock.schedule_once(lambda d: self._fin_intro(ecran), video.duration + 1.5)
-        Clock.schedule_once(verifier, 5.0)
-        return True
-
-    def _abandonner_video(self, ecran):
-        video, self._video_intro = self._video_intro, None
-        try:
-            if video is not None:
-                video.state = 'stop'
-                video.unload()
-                if video.parent:
-                    video.parent.remove_widget(video)
-        except Exception as e:
-            print(f"Arrêt vidéo : {e}")
-        base = os.path.dirname(os.path.abspath(__file__))
-        self._intro_secours(ecran, os.path.join(base, 'badges', 'logo.png'),
-                            os.path.join(base, 'musiques', 'ouverture', 'Intro.ogg'))
-
-    def _intro_secours(self, ecran_intro, chemin_logo, chemin_son):
-        """Ancienne intro (logo + Locky) accompagnée du son Intro.ogg."""
-        if os.path.exists(chemin_logo):
-            logo_splash = Image(
-                source=chemin_logo,
-                nocache=True,
-                allow_stretch=True,
-                keep_ratio=True,
-                size_hint=(0.9, 0.9),
-                pos_hint={'center_x': 0.5, 'center_y': 1},
-                opacity=0
-            )
-            ecran_intro.add_widget(logo_splash)
-            anim = Animation(opacity=1, duration=0.5) + Animation(opacity=1, duration=2) + Animation(opacity=1, duration=0.5)
-            anim.start(logo_splash)
-
-        duree = 11
-        try:
-            if os.path.exists(chemin_son):
-                self._son_intro = SoundLoader.load(chemin_son)
-                if self._son_intro:
-                    self._son_intro.volume = 1.0
-                    self._son_intro.play()
-                    if self._son_intro.length and self._son_intro.length > 1:
-                        duree = min(20, max(6, self._son_intro.length + 0.5))
-            else:
-                print(f"Son d'intro absent : {chemin_son}")
-        except Exception as e:
-            print(f"Son d'intro : {e}")
-
-        if self.mascotte.parent:
-            self.mascotte.parent.remove_widget(self.mascotte)
-        ecran_intro.add_widget(self.mascotte)
-        self.sequence_intro_locky(self.mascotte)
-        if self._ev_fin_intro is not None:
-            self._ev_fin_intro.cancel()
-        self._ev_fin_intro = Clock.schedule_once(lambda dt: self._fin_intro(ecran_intro), duree)
-
-    def _fin_intro(self, ecran_intro):
-        if self._intro_fini:
-            return
-        self._intro_fini = True
-        if self._ev_fin_intro is not None:
-            self._ev_fin_intro.cancel()
-            self._ev_fin_intro = None
-        try:
-            if self._video_intro is not None:
-                self._video_intro.state = 'stop'
-                self._video_intro.unload()
-            if self._son_intro:
-                self._son_intro.stop()
-                self._son_intro.unload()
-        except Exception as e:
-            print(f"Fin intro : {e}")
-        self._video_intro = self._son_intro = None
-        self.aller_au_menu_principal(ecran_intro)
-
-    def sequence_intro_locky(self, mascot):
-        points = [
-            (Window.width * 0.4, Window.height * 0.7),
-            (Window.width * 0.5, Window.height * 0.1),
-            (Window.width * 0.3, Window.height * 0.8)
-        ]
-        messages = [
-            f"Salut, je m'appelle {self.nom_mascotte} !",
-            "Chargement... veuillez patienter.",
-            f"Cher {self.nom_utilisateur}, c'est presque prêt !"
-        ]
-
-        for i in range(3):
-            anim_move = Animation(pos=points[i], duration=0.4, t='out_quad')
-
-            def set_msg(inst, val, m=messages[i]):
-                mascot.bulle_label.text = m
-
-            anim_wait = Animation(duration=2.90)
-            sequence = anim_move + Animation(duration=0.5)
-            sequence.bind(on_start=set_msg)
-            Clock.schedule_once(lambda dt, s=sequence: s.start(mascot), i * 4.45)
+        def entrer_quand_pret(dt):
+            ov = getattr(self, 'locky_overlay', None)
+            pret = ov is not None and (not ov.disponible or ov.pret)
+            if pret or time.time() - debut > 10:
+                self.aller_au_menu_principal(ecran_intro)
+                return False
+        Clock.schedule_interval(entrer_quand_pret, 0.1)
 
     def initialiser_lecteur_musique(self):
         if hasattr(self, 'lecteur_actif') and self.lecteur_actif:
@@ -861,7 +800,7 @@ body {{ margin: 0; padding: 12px; font-family: sans-serif; font-size: 19px; line
         )
         lbl_musique.bind(size=lambda s, v: setattr(s, 'text_size', (v[0], None)))
 
-        img_source = 'icone_appli/song_active.png' if getattr(self, 'musique_active', True) else 'icone_appli/song_desactive.png'
+        img_source = icone('song_active') if getattr(self, 'musique_active', True) else icone('song_desactive')
         self.btn_switch_musique = Image(
             source=img_source,
             size_hint_x=0.25,
@@ -928,13 +867,13 @@ body {{ margin: 0; padding: 12px; font-family: sans-serif; font-size: 19px; line
     def basculer_musique(self, instance):
         self.musique_active = not getattr(self, 'musique_active', True)
         if self.musique_active:
-            instance.source = 'icone_appli/song_active.png'
+            instance.source = icone('song_active')
             if hasattr(self, 'sound') and self.sound:
                 self.sound.play()
             else:
                 self.jouer_musique_suivante()
         else:
-            instance.source = 'icone_appli/song_desactive.png'
+            instance.source = icone('song_desactive')
             if hasattr(self, 'sound') and self.sound:
                 self.sound.stop()
 
@@ -956,17 +895,20 @@ body {{ margin: 0; padding: 12px; font-family: sans-serif; font-size: 19px; line
             "  - [i]Paramètres :[/i] Permet de configurer l'application, de rejoindre la communauté du développeur et de consulter ce guide.\n\n"
             "-[i]Mode IA :[/i] Permet d'avoir une plus vaste et divers question plus avancé cellons votre classe.\n\n"
             "[b]Guide d'utilisation des Paramètres :[/b]\n\n"
-            "- [i]Modifier mes informations personnelles :[/i] Permet de mettre à jour votre nom, votre niveau universitaire ou de classe, votre âge ainsi que votre sexe. Des suggestions intelligentes s'affichent automatiquement lors de la saisie.\n\n"
-            "- [i]Consulter mes données enregistrées :[/i] Affiche un récapitulatif complet de toutes vos informations personnelles actuellement sauvegardées dans l'application.\n\n"
-            "- [i]À propos & Version Pro :[/i] Fournit les informations sur l'application (Version , développeur Fazad Nassur) et l'accès aux fonctionnalités avancées.\n\n"
-            "- [i]Rester connecté au Développeur :[/i] Ouvre directement le groupe WhatsApp officiel pour rejoindre la communauté, suivre les mises à jour et échanger.\n\n"
-            "- [i]Comment fonctionne l'appli :[/i] Ouvre ce guide d'aide interactif pour vous orienter à tout moment dans l'utilisation de l'application.\n\n"
+            "- [i]Paramètres généraux :[/i] Des interrupteurs pour activer ou désactiver les fonctions : Maths du primaire en permanence (activé par défaut), cartes de l'accueil (Défis & suivi, Scanner, Étude de fonctions, Graphes, Atelier, Labo 3D, Calculatrice, Avis), messages de Locky, raccourci calculatrice, animation du fond, bouton « ID copier », alerte réseau et rappels. « Remettre par défaut » réinitialise tout, sauf les rappels. Les changements sont immédiats.\n\n"
+            "- [i]Réglages audio :[/i] Musique, volumes et sons.\n\n"
+            "- [i]Serveur & Internet :[/i] Choisir le serveur (Internet ou Wi-Fi de la classe) et ouvrir les réglages du téléphone pour activer Internet.\n\n"
+            "- [i]Mon compte :[/i] Modifier tes informations (nom, classe, âge, sexe, île, e-mail, mot de passe), consulter tes données, copier ton identifiant, supprimer tes données en ligne ou effacer la progression de ce téléphone.\n\n"
+            "- [i]Profil de Locky & calculatrice :[/i] Le niveau de ta mascotte, son analyse et tes records.\n\n"
+            "- [i]À propos & Version :[/i] Version, nouveautés, politique de confidentialité, conditions d'utilisation, développeur (Fazad Nassur) et licence.\n\n"
+            "- [i]Rester connecté au Développeur :[/i] Liens directs : groupe WhatsApp officiel, YouTube, GitHub, Facebook et site Omnimath.\n\n"
+            "- [i]Comment fonctionne l'appli :[/i] Ouvre ce guide pour t'orienter à tout moment.\n\n"
             "• [b]Astuce :[/b] Restez connectés au Développeur via le bouton WhatsApp pour suivre les mises à jour et évolutions du Développeur !\n\n"
             "● [b]Navigation et option:[/b]\n\n"
             " - [i]Entraînement :[/i] Idéal pour s'exercer à son rythme sur des séries de questions dynamiques adaptées à votre classe. Un chronomètre rythmé et un système de combo pimentent vos sessions !\n\n"
             " - [i]Examen Blanc :[/i] Un mode sérieux composé d'une série de 10 questions chronométrées pour tester vos connaissances en conditions réalistes et obtenir un bilan noté sur 20.\n\n"
             " - [i]Joue jusqu'à 4 :[/i] Un mode multijoueur local (de 2 à 4 participants) pour affronter vos amis et voir qui a les meilleures compétences mathématiques.\n\n"
-            " - [i]Niveaux d'Activités :[/i] Un parcours progressif de 16 activités spécialisées (allant du calcul mental à la physique quantique et l'analyse) qui se débloquent selon votre rang. Chaque activité est une série de 5 questions (voir « Activités & Casse-Tête » plus bas).\n\n"
+            " - [i]Niveaux d'Activités :[/i] Un parcours d'activités propres à VOTRE CLASSE (enregistrée dans le profil, sinon le module reste bloqué) qui se débloquent selon votre rang. Chaque activité est une série de 5 questions (voir « Activités & Casse-Tête » plus bas).\n\n"
             " - [i]Sujets Casse-Tête :[/i] Des défis de logique : paradoxes mathématiques, énigmes algébriques et défis géométriques poussés, en séries de 5 questions avec démonstration.\n\n"
             "[b]Comment répondre à une question (Entraînement et Examen) :[/b]\n\n"
             " - [i]Répondre :[/i] Touche directement une proposition (A, B, C, D) dans la page : elle se met en surbrillance pour confirmer ton choix. Les formules s'affichent en vrai rendu mathématique (fractions, racines, puissances, intégrales...).\n\n"
@@ -976,7 +918,7 @@ body {{ margin: 0; padding: 12px; font-family: sans-serif; font-size: 19px; line
             " - [i]Fiches Cours :[/i] Ouvre le formulaire de ta classe. Le chronomètre d'entraînement est arrêté pendant la lecture ; « Retour au Quiz » te ramène avec une nouvelle question.\n\n"
             " - [i]Boutons de retour :[/i] « Quitter » (quiz) et « Retour » (autres écrans) ramènent toujours à l'écran précédent ou au menu ; « Quitter » arrête aussi le chronomètre. Chaque écran en possède un : questions IA (« Retour »), corrections (« Retour Assistant IA »), discussion IA (« Retour aux requêtes »), fiches de cours (« Retour au Quiz »), bilan d'examen (« Retour au menu »), salles en ligne (« Retour » / « Quitter la salle »), partie multijoueur (« Quitter la partie »). L'icône de réglages en haut à droite du menu principal ouvre les paramètres.\n\n"
             "[b]Activités & Casse-Tête :[/b]\n\n"
-            " - [i]Niveaux d'Activités :[/i] Les 16 activités (Calcul Mental Éclair, Arithmétique de Base, Fractions & Proportions, Équations du 1er Degré, Puissances & Racines, Identités Remarquables, Systèmes Linéaires, Dérivation & Limites, Nombres Complexes, Calcul Intégral, Mécanique du Point, Thermodynamique Appliquée, Optique Géométrique, Électrostatique Avancée, Théorèmes Vectoriels Complexes, Physique Quantique 101) se débloquent avec ton grade. Une activité verrouillée affiche le grade requis ; touche-la pour le voir.\n\n"
+            " - [i]Niveaux d'Activités :[/i] Les activités de ta classe réelle (CP à 3ème année ; classe à renseigner dans ton profil) se débloquent avec ton grade. Une activité verrouillée affiche le grade requis ; touche-la pour le voir.\n\n"
             " - [i]Sujets Casse-Tête :[/i] Choisis « Paradoxes Mathématiques », « Énigmes Algébriques » ou « Défis Géométriques Poussés ».\n\n"
             " - [i]Déroulement :[/i] Chaque session compte 5 questions à 4 propositions. Touche une proposition : la correction (vert / rouge) et la démonstration s'affichent, puis « Question suivante » (ou « Voir le bilan » à la dernière). Le bilan montre ton score sur 5 et la correction détaillée ; tu peux « Rejouer » ou revenir. La difficulté monte avec ton grade. Il n'y a pas de chrono dans ces modules et ils ne modifient pas tes PR.\n\n"
             " - [i]Retour :[/i] « Retour aux niveaux » / « Retour aux sujets » est présent à chaque question, sur le bilan et sur les écrans d'erreur ; « Revenir à l'Accueil » est en bas des menus.\n\n"
@@ -998,6 +940,22 @@ body {{ margin: 0; padding: 12px; font-family: sans-serif; font-size: 19px; line
             " - [i]Mode Examen (Simple ou Sujet Complet) :[/i] Choisissez un format d'examen personnalisé de 10 ou 20 questions avec un récapitulatif détaillé et des corrections en cas d'erreur, ou générez un sujet type contrôle officiel complet.\n\n"
             " - [i]Entraînement IA :[/i] L'IA génère une question à 4 propositions ; touche ta réponse, lis la correction puis « Question suivante » ou « Retour ». Si l'IA est indisponible, un message s'affiche avec le bouton « Retour ».\n\n"
             " - [i]Discussion de suivi :[/i] Après une requête libre, pose d'autres questions en bas de l'écran avec « Envoyer » ; la conversation défile automatiquement et les formules sont rendues.\n\n"
+            "[b]Maths du primaire (CP à CM2) :[/b]\n\n"
+            " - [i]Où les trouver :[/i] Bannières défilantes en haut de l'accueil et carte « Maths du primaire ». Elles s'affichent toujours pour les élèves de primaire ; pour les autres niveaux, elles restent visibles tant que « Maths du primaire en permanence » est activé dans Paramètres généraux (activé par défaut).\n\n"
+            " - [i]Mission du jour :[/i] 5 questions pour trouver le nombre caché. Cinq jeux : Cases vides, La balance, Fruits mystères, Les suites et Nombre mystère. Une étoile = réussi du premier coup, sans indice ; 3 étoiles pour une mission sans faute. Joue chaque jour pour garder ta série et gagner des trophées.\n\n"
+            " - [i]Mes bâtonnets (CP) :[/i] À la place de la calculatrice, un outil très simple : ajoute des bâtonnets avec ➕ 1, ➕ 5 ou ➕ 10, et touche un bâtonnet pour le retirer. Exemple −8 + 10 : tu ajoutes 10 bâtonnets, tu en retires 8, il en reste 2. Couleurs : bâtonnets seuls en bleu, paquets de 10 en orange, retirés en rouge, bonne réponse en vert. Le bouton 🎲 DÉFI propose un calcul à trouver, avec un indice.\n\n"
+            " - [i]Poser une opération (CE1 à CM2) :[/i] À la place de la calculatrice : choisis +, −, × ou ÷, écris tes deux nombres, touche « POSER » et l'opération se pose en colonnes. Écris toi-même chaque chiffre avec le pavé (les cases pointillées servent à noter tes retenues), puis « VÉRIFIER » colore tes cases. « INDICE » donne l'étape suivante et « MONTRE-MOI » explique toute l'opération. Le bouton « EXEMPLE » propose un calcul adapté à ta classe et « = RÉPONSE » donne tout de suite le résultat.\n\n"
+            "[b]Calculatrice, raccourci & Locky :[/b]\n\n"
+            " - [i]Calculatrice :[/i] Pour les niveaux supérieurs au primaire : scientifique, convertisseur et historique. Elle est interdite pendant les défis de calcul mental. Elle s'ouvre depuis la carte de l'accueil ou le menu de Locky.\n\n"
+            " - [i]Raccourci flamboyant :[/i] Une petite icône colorée et lumineuse sur le bord gauche de l'écran ouvre la calculatrice d'un seul toucher. En primaire, elle ouvre à la place une fenêtre flottante (bâtonnets en CP, opérations posées du CE1 au CM2) posée PAR-DESSUS ton défi : la question, la mission ou l'atelier restent en dessous et tu ne quittes rien. Dans la fenêtre : ? aide, ⇅ monter ou descendre, ⬍ agrandir ou réduire, ✕ ranger (ton travail est gardé). L'icône disparaît toute seule quand elle ne sert pas : fenêtre ouverte, intro, défis de calcul mental. Désactive-la dans Paramètres généraux.\n\n"
+            " - [i]Locky :[/i] Ta mascotte reste au premier plan : touche-la pour son menu, déplace-la où tu veux. Tu peux couper ses messages dans Paramètres généraux.\n\n"
+            "[b]Outils de travail (accueil › Mon espace) :[/b]\n\n"
+            " - [i]Scanner un énoncé :[/i] Photographie un exercice ou choisis une image : le texte est lu sur ton téléphone, sans Internet et sans envoyer ta photo. Tu peux recadrer, corriger le texte puis lancer l'étude de la fonction. Si la lecture automatique n'est pas disponible, tu recopies l'énoncé.\n\n"
+            " - [i]Étude de fonctions :[/i] Tape ou colle un énoncé : domaine, limites, dérivée, tableau de variations et courbe animée, rédigés pas à pas. Fonctionne hors ligne.\n\n"
+            " - [i]Graphes :[/i] Trace plusieurs courbes, zoome du bout des doigts et trouve racines, extremums et intersections. Ta session est mémorisée.\n\n"
+            " - [i]Laboratoire 3D :[/i] Fonctions, surfaces, dérivée, sommes de Riemann, volumes de révolution, suites et limites, théorème des gendarmes… en 3D animée.\n\n"
+            " - [i]Atelier de calcul & Défis :[/i] Résous tes propres calculs ligne par ligne avec un clavier mathématique ; chaque étape est vérifiée. Les défis, ta série et tes trophées sont dans « Mon suivi ». Les récompenses sont plafonnées chaque jour. Avec un compte connecté, tu peux partager une solution (Internet requis).\n\n"
+            " - [i]Rappels :[/i] Notification du soir (17 h à 20 h au choix) seulement si ta mission du jour n'est pas faite, et alerte avant l'échéance d'un grand défi. Désactivés par défaut : active-les dans Paramètres généraux ou depuis l'écran « Rappels » (Android).\n\n"
             "[b]Guide de l'Espace Évolution :[/b]\n\n"
             " - [i]Mon Grade, XP & Rythme :[/i] Visualisez votre score de rang (PR), votre niveau d'expérience (XP) et votre jauge de progression avec une analyse intelligente de votre rythme.\n\n"
             " - [i]Liste Officielle des Rangs :[/i] Consultez la hiérarchie complète des grades disponibles, du niveau Bronze jusqu'aux sommets.\n\n"
@@ -1295,6 +1253,7 @@ body {{ margin: 0; padding: 12px; font-family: sans-serif; font-size: 19px; line
 
         self.question_label.text = "Modifications enregistrées avec succès !"
         self.sauvegarder_donnees_locales()
+        self.synchroniser_identite()                      # le serveur reçoit aussi le nouveau profil
 
     def jouer_musique_fade_in(self, chemin_fichier):
         if not getattr(self, 'musique_active', True):
@@ -1511,10 +1470,13 @@ body {{ margin: 0; padding: 12px; font-family: sans-serif; font-size: 19px; line
             "points_de_rang": self.points_de_rang,
             "historique_scores": self.historique_scores,
             "file_attente_avis": self.file_attente_avis,
+            "succes_data": self.succes_data,
+            "boite": self.boite,
             "jeton_compte": getattr(self, 'jeton_compte', ""),
             "ile_utilisateur": getattr(self, 'ile_utilisateur', ""),
             "email_utilisateur": getattr(self, 'email_utilisateur', ""),
-            "compte_hors_ligne": getattr(self, 'compte_hors_ligne', False)
+            "compte_hors_ligne": getattr(self, 'compte_hors_ligne', False),
+            "profil_a_envoyer": getattr(self, 'profil_a_envoyer', False)
         }
         data.update(self.locky_vers_dict())
         try:
@@ -1557,7 +1519,12 @@ body {{ margin: 0; padding: 12px; font-family: sans-serif; font-size: 19px; line
                 self.ile_utilisateur = data.get("ile_utilisateur", "")
                 self.email_utilisateur = data.get("email_utilisateur", "")
                 self.compte_hors_ligne = data.get("compte_hors_ligne", False)
+                self.profil_a_envoyer = bool(data.get("profil_a_envoyer", False))
                 self.locky_depuis_dict(data)
+                self.succes_data = succes_core._sain(data.get("succes_data", {}))
+                for k_, v_ in (data.get("boite") or {}).items():
+                    if k_ in self.boite:
+                        self.boite[k_] = v_
                 saved_stats = data.get("stats_chapitres", {})
                 for k, v in saved_stats.items():
                     if k in self.stats_chapitres:
@@ -1837,70 +1804,28 @@ body {{ margin: 0; padding: 12px; font-family: sans-serif; font-size: 19px; line
         self.locky_signal("activites")
         if self.page_activites():
             return
+        classe = self.classe_reelle()
+        if not classe:
+            self.message_classe_requise_kivy("Niveaux d'Activités")
+            return
         self.nettoyer_boutons_bas()
         self.scroll_texte.size_hint_y = 0.16
         self.scroll_interaction.size_hint_y = 0.84
         self.interaction_layout.clear_widgets()
-
-        self.info_label.text = "Niveaux d'Activités"
-        self.question_label.text = f"Progresse pour débloquer tes 16 activités, {self.nom_utilisateur} :"
-
-        _, _, _, index_grade_actuel = self.determiner_rang_et_details()
-
-        liste_16_activites = [
-            "Calcul Mental Éclair", "Arithmétique de Base", "Fractions & Proportions",
-            "Équations du 1er Degré", "Puissances & Racines", "Identités Remarquables",
-            "Systèmes Linéaires", "Dérivation & Limites", "Nombres Complexes",
-            "Calcul Intégral", "Mécanique du Point", "Thermodynamique Appliquée",
-            "Optique Géométrique", "Électrostatique Avancée", "Théorèmes Vectoriels Complexes",
-            "Physique Quantique 101"
-        ]
-
-        hauteur_totale = (len(liste_16_activites) // 2) * dp(60)
-
-        grille_activites = GridLayout(cols=2, spacing=dp(10), size_hint_y=None, height=hauteur_totale)
-
-        for activite in liste_16_activites:
-            index_requis = self.obtenir_index_palier_requis(activite)
-            est_debloque = index_grade_actuel >= index_requis
-
-            if est_debloque:
-                btn = Button(text=f"✔ {activite}", font_size='14sp', bold=True, text_size=(1 * Window.width - dp(20), None), halign='center', valign='middle', background_color=(0, 0, 0, 0), size_hint_y=None, height=dp(50))
-                btn.bind(on_press=lambda x, act=activite: self.lancer_activite_niveau(act))
-                with btn.canvas.before:
-                    Color(0, 0, 0, 0.3)
-                    btn.ombre = RoundedRectangle(pos=(btn.x + dp(17), btn.y - dp(17)), size=btn.size, radius=[dp(27)])
-                    Color(0.2, 0.7, 0.4, 1)
-                    btn.fond = RoundedRectangle(pos=btn.pos, size=btn.size, radius=[dp(27)])
-                    btn.bind(pos=lambda inst, val: setattr(inst.fond, 'pos', val) or setattr(inst.ombre, 'pos', (val[0] + dp(3), val[1] - dp(3))))
-                    btn.bind(size=lambda inst, val: setattr(inst.fond, 'size', val) or setattr(inst.ombre, 'size', val))
+        self.info_label.text = f"Niveaux d'Activités · {classe}"
+        self.question_label.text = f"Progresse pour débloquer les activités de ta classe, {self.nom_utilisateur} :"
+        liste = self.activites_classe()
+        grille = GridLayout(cols=1, spacing=dp(10), size_hint_y=None, height=len(liste) * dp(60))
+        for a, ouvert in liste:
+            if ouvert:
+                b = bouton_neon(f"✔ {a['nom']}", (0.2, 0.7, 0.4, 1), lambda k=a["cle"]: self.lancer_activite_niveau(k), h=50, font="15sp")
             else:
-                nom_rang_nom = self.LISTE_RANGS[index_requis].strip()
-                btn = Button(text=f" {activite}\n[Requis: {nom_rang_nom}]", font_size='12sp', bold=True, text_size=(1 * Window.width - dp(20), None), halign='center', valign='middle', background_color=(0, 0, 0, 0), size_hint_y=None, height=dp(50))
-                btn.bind(on_press=lambda x, r=nom_rang_nom: self.alerte_activite_verrouillee(r))
-                with btn.canvas.before:
-                    Color(0, 0, 0, 0.3)
-                    btn.ombre = RoundedRectangle(pos=(btn.x + dp(17), btn.y - dp(17)), size=btn.size, radius=[dp(27)])
-                    Color(0.14, 0.09, 0.32, 1)
-                    btn.fond = RoundedRectangle(pos=btn.pos, size=btn.size, radius=[dp(27)])
-                    btn.bind(pos=lambda inst, val: setattr(inst.fond, 'pos', val) or setattr(inst.ombre, 'pos', (val[0] + dp(3), val[1] - dp(3))))
-                    btn.bind(size=lambda inst, val: setattr(inst.fond, 'size', val) or setattr(inst.ombre, 'size', val))
-
-            grille_activites.add_widget(btn)
-
-        self.interaction_layout.height = hauteur_totale + dp(120)
-        self.interaction_layout.add_widget(grille_activites)
-
-        btn_retour = Button(text="« Revenir à l'Accueil", font_size='22sp', bold=True, text_size=(1 * Window.width - dp(10), None), halign='center', valign='middle', background_color=(0, 0, 0, 0), size_hint_y=None, height=dp(50))
-        btn_retour.bind(on_press=lambda x: self.afficher_menu_principal_modes())
-        self.interaction_layout.add_widget(btn_retour)
-        with btn_retour.canvas.before:
-            Color(0, 0, 0, 0.3)
-            btn_retour.ombre = RoundedRectangle(pos=(btn_retour.x + dp(17), btn_retour.y - dp(17)), size=btn_retour.size, radius=[dp(27)])
-            Color(0.75, 0.2, 0.2, 1)
-            btn_retour.fond = RoundedRectangle(pos=btn_retour.pos, size=btn_retour.size, radius=[dp(27)])
-            btn_retour.bind(pos=lambda inst, val: setattr(inst.fond, 'pos', val) or setattr(inst.ombre, 'pos', (val[0] + dp(3), val[1] - dp(3))))
-            btn_retour.bind(size=lambda inst, val: setattr(inst.fond, 'size', val) or setattr(inst.ombre, 'size', val))
+                req = self.LISTE_RANGS[a["rang"]].strip()
+                b = bouton_neon(f"{a['nom']}\n[Requis : {req}]", (0.14, 0.09, 0.32, 1), lambda r=req: self.alerte_activite_verrouillee(r), h=50, font="13sp")
+            grille.add_widget(b)
+        self.interaction_layout.height = len(liste) * dp(60) + dp(120)
+        self.interaction_layout.add_widget(grille)
+        self.interaction_layout.add_widget(bouton_neon("« Revenir à l'Accueil", (0.75, 0.2, 0.2, 1), self.afficher_menu_principal_modes, h=50, font="18sp"))
 
     # ------------------------------------------------------------------------------------------
     # Modules « Niveaux d'Activités » (16) et « Sujets Casse-Tête » (3) : séries de questions à
@@ -1915,8 +1840,11 @@ body {{ margin: 0; padding: 12px; font-family: sans-serif; font-size: 19px; line
         except Exception:
             return 1
 
-    def lancer_activite_niveau(self, nom_activite):
-        self._demarrer_session_defi("activite", nom_activite, nom_activite,
+    def lancer_activite_niveau(self, cle):
+        if not self.classe_reelle():
+            self.page_classe_requise("Niveaux d'activités", "Niveaux d'activités") or self.message_classe_requise_kivy("Niveaux d'Activités")
+            return
+        self._demarrer_session_defi("activite", cle, nom_activite(self.classe_reelle(), cle),
                                     lambda: self.afficher_sous_menu_niveaux_activites(None), "« Retour aux niveaux")
 
     def alerte_activite_verrouillee(self, rang_requis):
@@ -1926,63 +1854,29 @@ body {{ margin: 0; padding: 12px; font-family: sans-serif; font-size: 19px; line
         self.locky_signal("casse_tete")
         if self.page_casse_tete():
             return
+        classe = self.classe_reelle()
+        if not classe:
+            self.message_classe_requise_kivy("Sujets Casse-Tête")
+            return
         if self.btn_parametres in self.info_layout.children:
             self.info_layout.remove_widget(self.btn_parametres)
-
         self.nettoyer_boutons_bas()
         self.scroll_texte.size_hint_y = 0.32
         self.scroll_interaction.size_hint_y = 0.68
         self.interaction_layout.clear_widgets()
-        self.info_label.text = "Sujets Casse-Tête"
-        self.question_label.text = f"Prépare tes neurones, {self.nom_utilisateur}. Sélectionne un défi logique :"
+        self.info_label.text = f"Sujets Casse-Tête · {classe}"
+        self.question_label.text = f"Prépare tes neurones, {self.nom_utilisateur}. Sélectionne un défi logique de ta classe :"
+        for c in self.casse_tetes_classe():
+            self.interaction_layout.add_widget(bouton_neon(c["nom"], (0.14, 0.09, 0.32, 1), lambda k=c["cle"]: self.lancer_sujet_casse_tete(k), h=54, font="18sp"))
+        self.interaction_layout.add_widget(bouton_neon("🧊 Bientôt : casse-tête en 3D animée", (0.2, 0.15, 0.3, 1),
+                                                       lambda: self.toast("Les casse-tête en 3D animée arrivent bientôt !"), h=50, font="15sp"))
+        self.interaction_layout.add_widget(bouton_neon("« Revenir à l'Accueil", (0.75, 0.2, 0.2, 1), self.afficher_menu_principal_modes, h=50, font="18sp"))
 
-        btn_paradoxes = Button(text="Paradoxes Mathématiques", font_size='22sp', bold=True, text_size=(1 * Window.width - dp(20), None), halign='center', valign='middle', background_color=(0, 0, 0, 0), size_hint_y=None, height=dp(50))
-        btn_paradoxes.bind(on_press=lambda x: self.lancer_sujet_casse_tete("Paradoxes"))
-        with btn_paradoxes.canvas.before:
-            Color(0, 0, 0, 0.3)
-            btn_paradoxes.ombre = RoundedRectangle(pos=(btn_paradoxes.x + dp(17), btn_paradoxes.y - dp(17)), size=btn_paradoxes.size, radius=[dp(27)])
-            Color(0.14, 0.09, 0.32, 1)
-            btn_paradoxes.fond = RoundedRectangle(pos=btn_paradoxes.pos, size=btn_paradoxes.size, radius=[dp(27)])
-            btn_paradoxes.bind(pos=lambda inst, val: setattr(inst.fond, 'pos', val) or setattr(inst.ombre, 'pos', (val[0] + dp(3), val[1] - dp(3))))
-            btn_paradoxes.bind(size=lambda inst, val: setattr(inst.fond, 'size', val) or setattr(inst.ombre, 'size', val))
-
-        btn_enigmes = Button(text="Énigmes Algébriques", font_size='22sp', bold=True, text_size=(1 * Window.width - dp(20), None), halign='center', valign='middle', background_color=(0, 0, 0, 0), size_hint_y=None, height=dp(50))
-        btn_enigmes.bind(on_press=lambda x: self.lancer_sujet_casse_tete("Énigmes"))
-        with btn_enigmes.canvas.before:
-            Color(0, 0, 0, 0.3)
-            btn_enigmes.ombre = RoundedRectangle(pos=(btn_enigmes.x + dp(17), btn_enigmes.y - dp(17)), size=btn_enigmes.size, radius=[dp(27)])
-            Color(0.14, 0.09, 0.32, 1)
-            btn_enigmes.fond = RoundedRectangle(pos=btn_enigmes.pos, size=btn_enigmes.size, radius=[dp(27)])
-            btn_enigmes.bind(pos=lambda inst, val: setattr(inst.fond, 'pos', val) or setattr(inst.ombre, 'pos', (val[0] + dp(3), val[1] - dp(3))))
-            btn_enigmes.bind(size=lambda inst, val: setattr(inst.fond, 'size', val) or setattr(inst.ombre, 'size', val))
-
-        btn_geometrie = Button(text="Défis Géométriques Poussés", font_size='22sp', bold=True, text_size=(1 * Window.width - dp(20), None), halign='center', valign='middle', background_color=(0, 0, 0, 0), size_hint_y=None, height=dp(50))
-        btn_geometrie.bind(on_press=lambda x: self.lancer_sujet_casse_tete("Géométrie"))
-        with btn_geometrie.canvas.before:
-            Color(0, 0, 0, 0.3)
-            btn_geometrie.ombre = RoundedRectangle(pos=(btn_geometrie.x + dp(17), btn_geometrie.y - dp(17)), size=btn_geometrie.size, radius=[dp(27)])
-            Color(0.14, 0.09, 0.32, 1)
-            btn_geometrie.fond = RoundedRectangle(pos=btn_geometrie.pos, size=btn_geometrie.size, radius=[dp(27)])
-            btn_geometrie.bind(pos=lambda inst, val: setattr(inst.fond, 'pos', val) or setattr(inst.ombre, 'pos', (val[0] + dp(3), val[1] - dp(3))))
-            btn_geometrie.bind(size=lambda inst, val: setattr(inst.fond, 'size', val) or setattr(inst.ombre, 'size', val))
-
-        btn_retour = Button(text="« Revenir à l'Accueil", font_size='22sp', bold=True, text_size=(1 * Window.width - dp(20), None), halign='center', valign='middle', background_color=(0, 0, 0, 0), size_hint_y=None, height=dp(50))
-        btn_retour.bind(on_press=lambda x: self.afficher_menu_principal_modes())
-        with btn_retour.canvas.before:
-            Color(0, 0, 0, 0.3)
-            btn_retour.ombre = RoundedRectangle(pos=(btn_retour.x + dp(17), btn_retour.y - dp(17)), size=btn_retour.size, radius=[dp(27)])
-            Color(0.75, 0.2, 0.2, 1)
-            btn_retour.fond = RoundedRectangle(pos=btn_retour.pos, size=btn_retour.size, radius=[dp(27)])
-            btn_retour.bind(pos=lambda inst, val: setattr(inst.fond, 'pos', val) or setattr(inst.ombre, 'pos', (val[0] + dp(3), val[1] - dp(3))))
-            btn_retour.bind(size=lambda inst, val: setattr(inst.fond, 'size', val) or setattr(inst.ombre, 'size', val))
-
-        self.interaction_layout.add_widget(btn_paradoxes)
-        self.interaction_layout.add_widget(btn_enigmes)
-        self.interaction_layout.add_widget(btn_geometrie)
-        self.interaction_layout.add_widget(btn_retour)
-
-    def lancer_sujet_casse_tete(self, type_defi):
-        self._demarrer_session_defi("casse_tete", type_defi, TYPES_CASSE_TETE.get(type_defi, type_defi),
+    def lancer_sujet_casse_tete(self, cle):
+        if not self.classe_reelle():
+            self.page_classe_requise("Sujets casse-tête", "Sujets casse-tête") or self.message_classe_requise_kivy("Sujets Casse-Tête")
+            return
+        self._demarrer_session_defi("casse_tete", cle, nom_casse_tete(cle),
                                     lambda: self.afficher_sous_menu_sujets_casse_tete(None), "« Retour aux sujets")
 
     def _demarrer_session_defi(self, genre, cle, titre, retour, texte_retour):
@@ -2010,8 +1904,8 @@ body {{ margin: 0; padding: 12px; font-family: sans-serif; font-size: 19px; line
         self.interaction_layout.clear_widgets()
         self._disposition_question()
         try:
-            q = (generer_activite(s["cle"], s["difficulte"]) if s["genre"] == "activite"
-                 else generer_casse_tete(s["cle"]))
+            q = (generer_activite_classe(self.classe_reelle(), s["cle"], s["difficulte"]) if s["genre"] == "activite"
+                 else generer_casse_tete_classe(self.classe_reelle(), s["cle"]))
         except Exception as e:
             self._disposition_standard()
             self.question_label.text = f"Impossible de générer ce défi pour le moment :\n{e}"
@@ -2949,7 +2843,7 @@ body {{ margin: 0; padding: 12px; font-family: sans-serif; font-size: 19px; line
             )
 
             img_rang = Image(
-                source='icone_appli/synchronisation.png',
+                source=icone('synchronisation'),
                 size_hint=(None, None),
                 size=(dp(24), dp(24))
             )
@@ -3163,6 +3057,9 @@ body {{ margin: 0; padding: 12px; font-family: sans-serif; font-size: 19px; line
         self.combo = 0
         self.score = 0
         self.pile_chapitres_courants = []
+        MoteurMathematique.reset_session()                    # nouvelle session : on repart sans historique de questions
+        self.chapitre_force, self._chapitre_force_next = self._chapitre_force_next, None
+        self.succes_session(self.classe_actuelle)
         self.sauvegarder_donnees_locales()
 
         self._defi_actif = False
@@ -3271,6 +3168,11 @@ body {{ margin: 0; padding: 12px; font-family: sans-serif; font-size: 19px; line
             self.evenement_chrono = None
 
     def enregistrer_statistique_reponse(self, chapitre, est_correct):
+        try:
+            MoteurMathematique.noter(self.question_courante, est_correct)
+            self.succes_apres_reponse(self.classe_actuelle, chapitre, est_correct)
+        except Exception:
+            pass
         if chapitre in self.stats_chapitres:
             self.stats_chapitres[chapitre][1] += 1
             if est_correct:
@@ -3421,17 +3323,16 @@ body {{ margin: 0; padding: 12px; font-family: sans-serif; font-size: 19px; line
         except ValueError:
             idx_actuel = 0
 
-        if idx_actuel > 0 and random.random() < 0.30:
+        if self.chapitre_force and self.chapitre_force[0] == self.classe_actuelle:
+            classe_cible, chapitre_cible = self.chapitre_force[0], self.chapitre_force[1]
+        elif idx_actuel > 0 and self.classe_actuelle not in ("1ére année", "2éme année") and random.random() < 0.30:
             classes_inferieures = self.ordre_classes[:idx_actuel]
             poids = [2**i for i in range(len(classes_inferieures))]
             classe_cible = random.choices(classes_inferieures, weights=poids, k=1)[0]
             chapitre_cible = random.choice(self.progression_officielle[classe_cible])
         else:
             classe_cible = self.classe_actuelle
-            if not self.pile_chapitres_courants:
-                self.pile_chapitres_courants = list(self.progression_officielle[classe_cible])
-                random.shuffle(self.pile_chapitres_courants)
-            chapitre_cible = self.pile_chapitres_courants.pop(0)
+            chapitre_cible = MoteurMathematique.choisir_chapitre(classe_cible, self.stats_chapitres)
 
         self.chapitre_en_cours = chapitre_cible
         self.sauvegarder_donnees_locales()
@@ -3443,6 +3344,7 @@ body {{ margin: 0; padding: 12px; font-family: sans-serif; font-size: 19px; line
             classe_cible, chapitre_cible,
             index_grade=self.determiner_rang_et_details()[3],
             niveau_profil=self.niveau_profil,
+            type_variante=(self.chapitre_force[2] if self.chapitre_force else None),
         )
 
         self.question_courante = q
@@ -3655,6 +3557,7 @@ body {{ margin: 0; padding: 12px; font-family: sans-serif; font-size: 19px; line
         note_sur_20 = (self.score / 10) * 20
         self.info_label.text = f"Bilan Examen\nNote : {note_sur_20:.1f}/20"
         self.locky_noter_examen(note_sur_20)
+        self.succes_examen(note_sur_20)
         self.locky_signal("bilan_examen_top" if note_sur_20 >= 16 else "bilan_examen_ok" if note_sur_20 >= 10 else "bilan_examen_bas",
                           note=f"{note_sur_20:.1f}")
 
@@ -3901,7 +3804,7 @@ body {{ margin: 0; padding: 12px; font-family: sans-serif; font-size: 19px; line
 
         for cat in categories:
             est_coche = (cat == self.categorie_selectionnee)
-            img_fond = 'icone_appli/box_cocher.png' if est_coche else 'icone_appli/box_non_cocher.png'
+            img_fond = icone('box_cocher') if est_coche else icone('box_non_cocher')
 
             btn_cat = Button(
                 text=f"    {cat}",
@@ -3963,11 +3866,11 @@ body {{ margin: 0; padding: 12px; font-family: sans-serif; font-size: 19px; line
         self.categorie_selectionnee = instance.categorie_nom
         for b in self.boutons_categories:
             if b.categorie_nom == self.categorie_selectionnee:
-                b.background_normal = 'icone_appli/box_cocher.png'
-                b.background_down = 'icone_appli/box_cocher.png'
+                b.background_normal = icone('box_cocher')
+                b.background_down = icone('box_cocher')
             else:
-                b.background_normal = 'icone_appli/box_non_cocher.png'
-                b.background_down = 'icone_appli/box_non_cocher.png'
+                b.background_normal = icone('box_non_cocher')
+                b.background_down = icone('box_non_cocher')
 
     def envoyer_requete_utilisateur_api(self, instance):
         texte_utilisateur = self.saisie_requete_libre.text.strip()

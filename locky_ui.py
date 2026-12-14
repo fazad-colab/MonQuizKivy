@@ -20,6 +20,7 @@ from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.button import Button
 from kivy.uix.gridlayout import GridLayout
 from kivy.uix.label import Label
+from kivy.uix.modalview import ModalView
 from kivy.uix.popup import Popup
 from kivy.uix.scrollview import ScrollView
 from kivy.uix.textinput import TextInput
@@ -27,6 +28,16 @@ from kivy.utils import platform
 
 import locky_core as core
 from locky_page import page_complete
+
+
+def popup_ouvert():
+    """True si une fenêtre Kivy (Popup : consentement, avertissement réseau, aide…) est ouverte.
+    Les vues natives Android (Locky, raccourci, questions) sont posées AU-DESSUS de la surface Kivy : sans ce test elles
+    cacheraient la fenêtre, qui resterait invisible et bloquerait l'écran. Tant qu'une fenêtre est ouverte, on se range."""
+    try:
+        return any(isinstance(c, ModalView) and getattr(c, "_is_open", True) and getattr(c, "opacity", 1) > 0.01 for c in Window.children)
+    except Exception:
+        return False
 
 try:
     from android_math_webview import run_on_ui_thread, _resoudre_activite, _diag, DOSSIER_APP
@@ -41,6 +52,48 @@ except Exception:                                    # PC sans le module Android
 
 # ======================================================================================================
 #  Surcouche Android
+def trouver_image(dossier, nom):
+    """Cherche dossier/nom.(jpeg|jpg|png|webp), quelle que soit la casse. Retourne le chemin ou None."""
+    import os
+    bases = [os.path.join(DOSSIER_APP, dossier),
+             os.path.join(os.path.dirname(os.path.abspath(__file__)), dossier)]
+    for d in bases:
+        try:
+            for f in sorted(os.listdir(d)):
+                st, ext = os.path.splitext(f)
+                if st.lower() == nom.lower() and ext.lower() in (".jpeg", ".jpg", ".png", ".webp"):
+                    return os.path.join(d, f)
+        except Exception:
+            continue
+    return None
+
+
+def locky_data_uri():
+    """Image de Locky en data-URI (redimensionnée) : plus aucun problème de chemin, d'extension ou de file://."""
+    import base64
+    import io
+    chemin = trouver_image("badges", "locky")
+    if not chemin:
+        _diag("Locky: image badges/locky.* introuvable")
+        return "badges/locky.jpeg"
+    try:
+        try:
+            from PIL import Image as PILImage
+            im = PILImage.open(chemin).convert("RGB")
+            im.thumbnail((256, 256))
+            tampon = io.BytesIO()
+            im.save(tampon, "JPEG", quality=88)
+            octets, mime = tampon.getvalue(), "image/jpeg"
+        except Exception:
+            with open(chemin, "rb") as f:
+                octets = f.read()
+            mime = "image/png" if chemin.lower().endswith(".png") else "image/jpeg"
+        return "data:%s;base64,%s" % (mime, base64.b64encode(octets).decode("ascii"))
+    except Exception as e:
+        _diag(f"Locky: lecture image impossible : {e}")
+        return "badges/locky.jpeg"
+
+
 # ======================================================================================================
 class LockyOverlay:
     """WebView native transparente, toujours devant, qui affiche Locky (avatar / menu / calculatrice)."""
@@ -109,7 +162,7 @@ class LockyOverlay:
                 p.gravity = Gravity.TOP | Gravity.LEFT
                 wv.setVisibility(4)
                 activite.addContentView(wv, p)
-                wv.loadDataWithBaseURL("file://" + DOSSIER_APP + "/", page_complete(), "text/html", "UTF-8", None)
+                wv.loadDataWithBaseURL("file://" + DOSSIER_APP + "/", page_complete(locky_data_uri()), "text/html", "UTF-8", None)
                 self.webview = wv
                 _diag("Locky: surcouche créée")
             except Exception as e:
@@ -148,6 +201,7 @@ class LockyOverlay:
         if mode == "avatar":
             self.app._page_courante_active = False            # plus de page en cours : on est sur l'écran de jeu
         self._dernier_layout = None
+        self._dernier_disp = None
         if self.pret:
             self.js("LK.mode(%s)" % json.dumps(mode))
 
@@ -204,25 +258,33 @@ class LockyOverlay:
         lire()
 
     # ---------------------------------------------------------------- glisser (Locky ou calculatrice)
+    def _doigt(self, e):
+        """Position du doigt en pixels écran (origine en haut à gauche) : screenX/Y, sinon origine de la vue + position dans la vue."""
+        if e.get("ok"):
+            return float(e.get("x", 0)), float(e.get("y", 0))
+        ox, oy = self._origine or (0.0, 0.0)
+        return ox + float(e.get("cx", 0)), oy + float(e.get("cy", 0))
+
     def drag(self, e):
         """La page envoie la position DOIGT en pixels écran (donc indépendante du déplacement de la vue)."""
         ph, w = e.get("ph"), e.get("w")
         if ph == "s":
             if self.mode != ("calc" if w == "calc" else "avatar"):
                 return
-            r = self._rect()
+            r = self._rect_deplacement(w)
             if r is None:
                 return
-            self._d0 = (float(e.get("x", 0)), float(e.get("y", 0)))
+            self._d0 = self._doigt(e)
             self._r0 = (r[0], r[1])
             self._dw = w
         elif ph == "m" and self._d0 is not None:
-            r = self._rect()
+            r = self._rect_deplacement(self._dw)
             if r is None:
                 return
             W, H = Window.width, Window.height
-            nx = self._r0[0] + (float(e.get("x", 0)) - self._d0[0])
-            ny = self._r0[1] - (float(e.get("y", 0)) - self._d0[1])          # l'écran descend, Kivy monte
+            fx, fy = self._doigt(e)
+            nx = self._r0[0] + (fx - self._d0[0])
+            ny = self._r0[1] - (fy - self._d0[1])          # l'écran descend, Kivy monte
             nx, ny = max(0, min(W - r[2], nx)), max(0, min(H - r[3], ny))
             if self._dw == "calc":
                 self.calc_pos = (nx, ny)
@@ -235,26 +297,72 @@ class LockyOverlay:
             self._d0 = None
 
     # ---------------------------------------------------------------- géométrie
+    _disp = None
+    _origine = None
+    _dernier_disp = None
+
+    def _rect_deplacement(self, w):
+        r = self._rect()
+        if r is None or w == "calc":
+            return r
+        m = self.mascotte
+        x, y = m.to_window(m.x, m.y)
+        return x, y, m.width, m.height                    # Locky seul, sans la zone de la bulle
+
+    def _rect_avatar(self):
+        """Locky petit ; la zone de la webview ne s'agrandit AU-DESSUS de sa tête que lorsqu'un message est affiché."""
+        m = self.mascotte
+        x, y = m.to_window(m.x, m.y)
+        w, h = m.width, m.height
+        d1 = dp(1)
+        self._disp = (0.0, "haut", round(w / d1, 1), round(h / d1, 1))
+        texte = (m.bulle_label.text or "").strip()
+        if not texte or self.app.locky_cfg.get("messages", True) is False:
+            return x, y, w, h
+        W, H = Window.width, Window.height
+        extra = dp(62)
+        bw = min(W, max(w, dp(150)))
+        bx = max(0, min(W - bw, x + w / 2 - bw / 2))
+        off = round((x - bx) / d1, 1)
+        if y + h + extra <= H or y - extra < 0:
+            self._disp = (off, "haut", round(w / d1, 1), round(h / d1, 1))
+            return bx, y, bw, h + min(extra, max(0, H - (y + h)))
+        self._disp = (off, "bas", round(w / d1, 1), round(h / d1, 1))      # trop haut sur l'écran : bulle sous la tête
+        return bx, y - extra, bw, h + extra
+    def _limite_haute(self, H):
+        """Hauteur utilisable par une page plein écran : s'arrête sous le bandeau réseau (Kivy) quand il est affiché."""
+        b = getattr(self.app, "banner_reseau", None)
+        try:
+            if b is not None and b.get_root_window() is not None and b.opacity > 0.05 and b.height > 2:
+                bas = b.to_window(b.x, b.y)[1]
+                if bas > H / 2:                            # bandeau tout en haut de l'écran
+                    return max(dp(120), min(H, bas))
+        except Exception:
+            pass
+        return H
+
     def _rect(self):
         """(x, y_bas, w, h) en pixels Kivy, ou None si la surcouche doit être cachée."""
         m = self.mascotte
         if m.get_root_window() is None or m.parent is not getattr(self.app, "root_layout", None):
             return None                                    # intro / écran où Locky n'est pas sur le plateau principal
+        if popup_ouvert():
+            return None                                    # une fenêtre Kivy (consentement, avertissement réseau…) passe devant la surcouche
         W, H = Window.width, Window.height
+        haut = self._limite_haute(H)                       # bandeau « pas de connexion » : on le laisse visible au-dessus des pages
         if self.mode in ("menu", "param", "evo", "pg", "m3d", "atl", "prm", "gra", "etu", "scn"):
-            return 0, 0, W, H                                  # pages principales : tout l'écran
+            return 0, 0, W, haut                               # pages principales : tout l'écran (sous le bandeau réseau s'il est affiché)
         if self.mode == "rang":
             return 0, 0, W, H                                  # popup de promotion plein écran
         if self.mode == "rangm":
             return dp(6), H - dp(138), W - dp(12), dp(128)     # bandeau compact en haut (entraînement)
         if self.mode == "calc" and self.app._page_courante_active:
-            return 0, 0, W, H                                  # ouverte depuis un menu : page entière
+            return 0, 0, W, haut                               # ouverte depuis un menu : page entière
         if self.mode == "calc":
             w, h = W - dp(20), dp(340)                        # compacte : la question reste visible
             x, y = self.calc_pos or (dp(10), dp(64))          # déplaçable : on la saisit par son en-tête
             return max(0, min(W - w, x)), max(0, min(H - h, y)), w, h
-        x, y = m.to_window(m.x, m.y)
-        return x, y, m.width, m.height
+        return self._rect_avatar()
 
     def _tick(self, dt):
         self._n += 1
@@ -263,6 +371,11 @@ class LockyOverlay:
         if self.mode != "avatar" or self._d0 is not None or self._n % 2 == 0:
             self._lire()
         r = self._rect() if self.pret else None
+        if r is not None:
+            self._origine = (float(r[0]), float(Window.height - (r[1] + r[3])))     # coin haut-gauche de la vue, écran
+        if r is not None and self.mode == "avatar" and self._disp is not None and self._disp != self._dernier_disp:
+            self._dernier_disp = self._disp
+            self.js("LK.disp(%s,%s,%s,%s)" % (self._disp[0], json.dumps(self._disp[1]), self._disp[2], self._disp[3]))
         cle = None if r is None else tuple(int(v) for v in r) + (self.mode,)
         # le Locky Kivy n'est masqué que lorsque la surcouche est réellement affichée
         self.mascotte.opacity = 0 if cle is not None else 1
@@ -380,6 +493,8 @@ class FonctionsLocky:
             return False
 
     def calculatrice_permise(self):
+        if not self.reglage("carte_calculatrice"):
+            return False, "Calculatrice désactivée (Paramètres › Paramètres généraux)."
         d = getattr(self, "_defi", None) or {}
         salon = getattr(self, "salon", None)
         return core.calculatrice_permise(
@@ -437,7 +552,7 @@ class FonctionsLocky:
                 "jours": self.jours_connectes, "rp": self.points_de_rang, "rp_best": meilleur,
                 "note_best": self.meilleure_note_examen, "total": a["total"], "reussite": a["reussite"],
                 "echec": a["echec"], "forts": a["forts"], "faibles": a["faibles"],
-                "cfg": self.locky_cfg, "calc": {"ok": ok, "raison": raison}, "audio": self.audio_etat(), "version": self.VERSION_APP, "rangs": self.rangs_payload(),
+                "cfg": self.locky_cfg, "calc": {"ok": ok, "raison": raison, "lib": self.outil_calcul_info()[0], "ic": self.outil_calcul_info()[1]}, "audio": self.audio_etat(), "reglages": self.reglages_payload(), "version": self.VERSION_APP, "rangs": self.rangs_payload(),
                 "compte": {"connecte": bool(getattr(self, "jeton_compte", "")), "nom": getattr(self, "nom_utilisateur", ""),
                            "email": getattr(self, "email_utilisateur", ""), "ile": getattr(self, "ile_utilisateur", ""),
                            "ident": getattr(self, "identifiant_joueur", ""), "hors_ligne": bool(getattr(self, "compte_hors_ligne", False))}}
@@ -461,6 +576,15 @@ class FonctionsLocky:
                 self.locky_overlay.regler_mode("avatar")
             self.toast(raison) if hasattr(self, "toast") else None
             return
+        if self.primaire_calcul_niveau() is not None:
+            # CP : bâtonnets · CE/CM : opérations posées (à la place de la calculatrice)
+            if self.raccourci_ouvrir_outil():       # fenêtre flottante PAR-DESSUS le défi en cours : on ne quitte rien
+                ov = self.locky_overlay
+                if ov.pret and ov.mode == "menu":
+                    ov.regler_mode("pg" if self._page_courante_active else "avatar")
+                return
+            if self.locky_overlay.pret and self.page_outil_calcul():
+                return                              # secours : page plein écran
         if self.locky_overlay.pret:
             plein = "true" if self._page_courante_active else "false"
             self.locky_overlay.js("document.documentElement.toggleAttribute('data-plein',%s)" % plein)
@@ -496,6 +620,8 @@ class FonctionsLocky:
         elif a == "fermer":
             if not self.pages_reprendre():
                 self.locky_overlay.regler_mode("avatar")
+        elif a == "reglage":
+            self.reglage_evenement(e)
         elif a == "pg":
             self.pages_evenement(e)
         elif a == "atl":

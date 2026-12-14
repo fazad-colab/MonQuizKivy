@@ -96,6 +96,8 @@ HTML = r"""
     <div id="prmPad"><div onclick="PRM.k(1)">1</div><div onclick="PRM.k(2)">2</div><div onclick="PRM.k(3)">3</div><div onclick="PRM.k(4)">4</div><div onclick="PRM.k(5)">5</div><div onclick="PRM.k(6)">6</div><div onclick="PRM.k(7)">7</div><div onclick="PRM.k(8)">8</div><div onclick="PRM.k(9)">9</div><div class="eff" onclick="PRM.eff()">⌫</div><div onclick="PRM.k(0)">0</div><div onclick="PRM.val()">✔</div></div>
     <div id="prmNext" onclick="PRM.suiv()">QUESTION SUIVANTE ▶</div>
   </div>
+  <div id="batDock"></div>
+  <div class="atl-feuille" id="batAide"></div>
   <div class="atl-feuille" id="prmAide"><h4>COMMENT JOUER</h4>
     <p>Dans chaque exercice, un nombre est caché : à toi de le trouver !</p>
     <p>🔲 <b>Cases vides</b> : trouve le nombre qui va dans la case jaune.<br>⚖️ <b>La balance</b> : les deux plateaux pèsent pareil.<br>🍎 <b>Fruits mystères</b> : chaque fruit cache un nombre.<br>🧩 <b>Les suites</b> : trouve la règle et le nombre manquant.<br>🕵️ <b>Nombre mystère</b> : refais le chemin à l'envers.</p>
@@ -258,7 +260,11 @@ var PRIM=(function(){
 })();
 
 var PRM=(function(){
-  var C=PRIM,D=vide(),vue='hub',m=null,ctx=null,ans='',net={};
+  var C=PRIM,D=vide(),vue='hub',m=null,ctx=null,ans='',net={},direct=false;
+  var oAct=false;
+  function oSet(v){if(oAct===v)return;oAct=v;try{LK.ev({a:'prm',k:'outil',v:v?1:0});}catch(e){}}
+  function bd(){oSet(false);if(typeof BAT!=='undefined')BAT.cacher();}
+  function outilCarte(){var cp=D.niv===0;return '<div class="prm-outil" onclick="PRM.outil()"><i>'+(cp?'🌈':'✏️')+'</i><div><b>'+(cp?'Mes bâtonnets':'Poser une opération')+'</b><span>'+(cp?'Ajoute et retire des bâtonnets colorés pour voir ce qui reste.':'Pose ton addition, ta soustraction, ta multiplication ou ta division et trouve la réponse.')+'</span></div></div>';}
   function vide(){return {v:1,etoiles:0,nmis:0,hist:{},badges:{},types:{},niv:2};}
   function $(i){return document.getElementById(i);}
   function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
@@ -274,12 +280,13 @@ var PRM=(function(){
   function etoilesHtml(n,max){var s='';for(var i=0;i<(max||3);i++)s+='<i class="'+(i<n?'on':'')+'">★</i>';return '<span class="prm-et">'+s+'</span>';}
   // ================================================================= accueil des missions
   function hub(){
-    var j=iso(),se=serie(),fait=actif(j),h='';
+    bd();var j=iso(),se=serie(),fait=actif(j),h='';
     h+='<div class="prm-top"><div class="prm-flam">'+(se>0?'🔥':'🌙')+'<b>'+se+'</b><small>jour'+(se>1?'s':'')+' de suite</small></div>'+
        '<div class="prm-flam e">⭐<b>'+D.etoiles+'</b><small>étoile'+(D.etoiles>1?'s':'')+'</small></div></div>';
     h+='<div class="prm-chips">';C.NIV.forEach(function(n,i){h+='<span class="'+(D.niv===i?'on':'')+'" onclick="PRM.niveau('+i+')">'+n+'</span>';});h+='</div>';
     h+='<div class="prm-jour'+(fait?' fait':'')+'" onclick="PRM.jour()"><div class="prm-jg">'+(fait?'✅':'🚀')+'</div><div><b>Mission du jour</b><span>'+(fait?'Bravo ! Tu peux rejouer pour gagner plus d\'étoiles.':'5 questions pour t\'entraîner à trouver le nombre caché.')+'</span></div></div>';
     if(typeof RAP!=='undefined')h+='<div class="prm-rap" onclick="RAP.ouvrir()"><i>🔔</i><div><b>Rappels'+(RAP.actif()?' · activés ✔':'')+'</b><span>'+esc(RAP.resume())+'</span></div></div>';
+    h+=outilCarte();
     h+='<div class="prm-sec">Choisis ton jeu</div><div class="prm-grid">';
     C.ORDRE.forEach(function(t){var T=C.TYPES[t],b=(D.types[t]||{}).best||0;
       h+='<div class="prm-jeu t_'+t+'" onclick="PRM.mission(\''+t+'\')"><div class="prm-ji">'+T[0]+'</div><b>'+esc(T[1])+'</b>'+etoilesHtml(b)+'</div>';});
@@ -290,13 +297,13 @@ var PRM=(function(){
   }
   // ================================================================= astuce (venue d'une bannière)
   function coach(){
-    var h='<div class="prm-coach"><div class="prm-cc">'+esc(ctx.i||'💡')+'</div><b>'+esc(ctx.titre||'Astuce')+'</b><p>'+esc(ctx.astuce||'')+'</p></div>'+
+    bd();var h='<div class="prm-coach"><div class="prm-cc">'+esc(ctx.i||'💡')+'</div><b>'+esc(ctx.titre||'Astuce')+'</b><p>'+esc(ctx.astuce||'')+'</p></div>'+
       '<button class="atl-big" onclick="PRM.mission(\''+esc(ctx.mission)+'\')">C\'EST PARTI ! ▶</button>';
     $('prmCorps').innerHTML=h;$('prmDock').style.display='none';$('prmTitre').textContent='ASTUCE';
   }
   // ================================================================= mission
   function demarrer(type,graine){
-    var l=D.niv;m={type:type,l:l,q:C.mission(type,l,graine||(type==='jour'?iso()+'|'+C.NIV[l]+'|jour':type+'|'+Date.now())),i:0,ok:0,propres:0,essais:0,indices:0,etat:'q',res:[],types:{}};
+    bd();var l=D.niv;m={type:type,l:l,q:C.mission(type,l,graine||(type==='jour'?iso()+'|'+C.NIV[l]+'|jour':type+'|'+Date.now())),i:0,ok:0,propres:0,essais:0,indices:0,etat:'q',res:[],types:{}};
     ctx=null;vue='mission';ans='';rendreQ();
   }
   function visuel(q){
@@ -396,18 +403,27 @@ var PRM=(function(){
       if(np!==null&&(neuf||!D.manuel))D.niv=np;                 // le niveau suit la classe du profil tant que l'enfant n'a pas choisi
       if(typeof D.niv!=='number'||D.niv<0||D.niv>4)D.niv=2;
       m=null;ans='';ctx=cible&&cible.mission?cible:null;
+      direct=false;
+      if(cible&&cible.outil){direct=true;vue='outil';oSet(true);BAT.ouvrir(typeof cible.niv==='number'?cible.niv:D.niv);return;}
       if(ctx){vue='coach';coach();}else{vue='hub';hub();}},
     afficher:function(){},
-    fermer:function(){sauver();LK.fermer();},
-    retour:function(){if(vue==='hub')PRM.fermer();else allerHub();},
+    fermer:function(){oSet(false);sauver();LK.fermer();},
+    retour:function(){if(vue==='outil'){bd();if(direct)PRM.fermer();else allerHub();return;}if(vue==='hub')PRM.fermer();else allerHub();},
+    outil:function(){direct=false;vue='outil';oSet(true);BAT.ouvrir(D.niv);},
     hub:allerHub,
     rafraichir:function(){if(vue==='hub'&&$('prmCorps'))hub();},
     niveau:function(i){D.niv=i;D.manuel=true;sauver();hub();},
     jour:function(){demarrer('jour');},
     mission:function(t){demarrer(t);},
     k:touche,eff:effacer,val:valider,ind:indice,suiv:suivant,
-    aide:function(o){$('prmAide').classList.toggle('on',o);},
+    aide:function(o){if(vue==='outil'){BAT.aide(o);return;}$('prmAide').classList.toggle('on',o);},
     _t:{D:function(){return D;},demarrer:demarrer,m:function(){return m;},serie:serie,fin:fin}
   };
 })();
 """
+
+
+# ---- outils de calcul du primaire (bâtonnets CP, opérations posées CE-CM) : ajoutés à cette page
+import batons_page as _bp
+CSS = CSS + _bp.CSS
+JS = JS + _bp.JS

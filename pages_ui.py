@@ -57,10 +57,25 @@ class FonctionsPages:
         return ov is not None and ov.pret
 
     def page_menu(self, titre, sous="", sections=None, retour=None, hero=None, cols=1, accueil=False, blocs=None,
-                  btns=None, drawer=None, form=None, form_cb=None, infos=None, gros=None, bannieres=None):
+                  btns=None, drawer=None, form=None, form_cb=None, infos=None, gros=None, bannieres=None, dock=None, _rejeu=False):
         """sections : liste de (titre_de_section, [items]) ; item : dict(t, d, i, col, etat, tag, msg, bar, rang, cb)."""
         if not self.pages_pretes():
             return False
+        # ---- navigation : « retour » ramène TOUJOURS au menu précédent (pile des pages), jamais directement à l'accueil
+        snap = dict(titre=titre, sous=sous, sections=sections, retour=retour, hero=hero, cols=cols, accueil=accueil, blocs=blocs, btns=btns,
+                    drawer=drawer, form=form, form_cb=form_cb, infos=infos, gros=gros, bannieres=bannieres, dock=dock)
+        pile = self.__dict__.setdefault("_nav_pile", [])
+        if not _rejeu:
+            idx = next((i for i, s_ in enumerate(pile) if s_["titre"] == titre), None)
+            if accueil:
+                pile[:] = [snap]
+            elif idx is not None:
+                pile[:] = pile[:idx] + [snap]
+            else:
+                pile.append(snap)
+                del pile[:-14]
+        if len(pile) >= 2 and not accueil:
+            retour = self._nav_retour
         flat, secs = [], []
         for titre_sec, items in (sections or []):
             sortie = []
@@ -79,11 +94,43 @@ class FonctionsPages:
         if btns is None:
             btns = [{"k": "param", "i": "⚙"}, {"k": "locky", "i": "🦊"}] if accueil else [{"k": "accueil", "i": "🏠"}]
         p = {"titre": titre, "sous": sous, "retour": bool(retour), "cols": cols, "hero": hero, "secs": secs, "btns": btns, "blocs": blocs,
-             "drawer": [{k: v for k, v in d.items() if k != "cb"} for d in (drawer or [])], "form": form, "infos": infos, "gros": gros, "ban": bannieres}
+             "drawer": [{k: v for k, v in d.items() if k != "cb"} for d in (drawer or [])], "form": form, "infos": infos, "gros": gros, "ban": bannieres,
+             "dock": (form is None) if dock is None else bool(dock), "dockb": self.dock_boutons()}
         ov = self.locky_overlay
         ov.regler_mode("pg")
         ov.js("PG.ouvrir(%s)" % json.dumps(p, ensure_ascii=False))
         return True
+
+    def _nav_retour(self):
+        """Bouton ‹ d'une page : on revient au menu précédent (et non à l'accueil)."""
+        pile = self.__dict__.get("_nav_pile", [])
+        if len(pile) >= 2:
+            pile.pop()
+            self.page_menu(_rejeu=True, **pile[-1])
+        else:
+            self.afficher_menu_principal_modes()
+
+    def dock_boutons(self):
+        """Bannière d'actions rapides du bas : accueil, trophées, réalisations, avis (avec pastille de messages non lus), quitter."""
+        n = 0
+        try:
+            n = int(self.boite_non_lus())
+        except Exception:
+            pass
+        return [{"k": "accueil", "i": "🏠", "l": "Accueil"}, {"k": "trophees", "i": "🏆", "l": "Trophées"},
+                {"k": "realisations", "i": "🎖️", "l": "Réalisations"}, {"k": "avis", "i": "✉️", "l": "Avis", "n": n}, {"k": "quitter", "i": "⏻", "l": "Quitter"}]
+
+    def quitter_application(self):
+        try:
+            self.sauvegarder_donnees_locales()
+        except Exception:
+            pass
+        try:
+            from kivy.app import App
+            App.get_running_app().stop()
+        except Exception:
+            import os
+            os._exit(0)
 
     def _page_executer(self, f):
         """Lance une action puis referme la page SEULEMENT si l'action n'en a pas ouvert une autre."""
@@ -119,6 +166,12 @@ class FonctionsPages:
             cb = self._form_cb.get(e.get("v"))
             if cb:
                 cb(e.get("d") or {})                      # la page reste ouverte : le formulaire affiche lui-même les erreurs
+        elif k == "dock":
+            v = e.get("v")
+            acts = {"accueil": lambda: self.afficher_menu_principal_modes(), "trophees": lambda: self.page_trophees(),
+                    "realisations": lambda: self.page_realisations(), "avis": lambda: self.page_avis(), "quitter_ok": lambda: self.quitter_application()}
+            if v in acts:
+                self._page_executer(acts[v])
         elif k == "btn":
             v = e.get("v")
             if v == "accueil":
@@ -148,13 +201,47 @@ class FonctionsPages:
                 "pct": round(100 * rp_in / max(1, seuil)), "stat": stat.replace("\n", " · ")}
 
     def _nb_activites_debloquees(self):
-        idx = self.determiner_rang_et_details()[3]
-        return sum(1 for nom, _, _ in ACTIVITES if idx >= self.obtenir_index_palier_requis(nom))
+        return self.compteur_activites()[0]
 
     def page_accueil(self):
         n = self._nb_activites_debloquees()
-        sections = [
-            ("Mon suivi", [self.atelier_item_accueil()]),
+        R = self.reglage                                # Paramètres généraux : cartes activées / désactivées
+        espace = [
+            {"t": "Salle des rangs & statistiques", "d": "Ton grade, tes badges, tes graphiques et ton rival.", "i": "🏆", "col": AMBRE,
+             "cb": lambda: self.afficher_sous_menu_evolution(None)}]
+        if R("carte_scanner"):
+            espace.append({"t": "Scanner un énoncé", "d": "Photographie un exercice : je lis le texte sans internet, puis j'étudie la fonction, je dérive, je résous…", "i": "📷", "col": "#ff2bd6",
+                           "tag": "NOUVEAU", "etat": "new", "cb": lambda: self.page_scanner()})
+        if R("carte_etude"):
+            espace.append({"t": "Étude de fonctions", "d": "Tape ou colle un énoncé : j'étudie la fonction pas à pas, avec tableau de variations et courbe animée.", "i": "📐", "col": "#ffb000",
+                           "tag": "NOUVEAU", "etat": "new", "cb": lambda: self.page_etude()})
+        if R("carte_graphes"):
+            espace.append({"t": "Graphes", "d": "Trace plusieurs courbes, zoome du bout des doigts, trouve racines, extremums et intersections.", "i": "📈", "col": "#00f0ff",
+                           "tag": "NOUVEAU", "etat": "new", "cb": lambda: self.page_graphes()})
+        if R("carte_atelier"):
+            espace.append({"t": "Atelier de calcul", "d": "Tes propres calculs ligne par ligne, avec un clavier mathématique : chaque étape est vérifiée.", "i": "✍️", "col": VERT,
+                           "cb": lambda: self.page_atelier()})
+        if R("carte_labo3d"):
+            espace.append({"t": "Laboratoire 3D", "d": "Fonctions, dérivées, intégrales, suites, séries et théorèmes en 3D animée.", "i": "🧊", "col": MAG, "tag": "NOUVEAU", "etat": "new",
+                           "cb": lambda: self.page_labo3d()})
+        if R("carte_calculatrice"):
+            lib, ic, desc = self.outil_calcul_info()
+            titre = {"CALCULATRICE": "Calculatrice", "BÂTONNETS": "Mes bâtonnets", "OPÉRATIONS POSÉES": "Poser une opération"}.get(lib, "Calculatrice")
+            carte = {"t": titre, "d": desc, "i": ic, "col": VIOLET if lib == "CALCULATRICE" else VERT, "cb": lambda: self.outil_calcul_carte()}
+            if lib != "CALCULATRICE":
+                carte.update({"tag": "NOUVEAU", "etat": "new"})
+            espace.append(carte)
+        espace.append({"t": "Mes cours", "d": "Cours, formules et exercices corrigés — avec barre de recherche.", "i": "📚", "col": VIOLET, "tag": "NOUVEAU", "etat": "new",
+                       "cb": lambda: self.page_cours()})
+        espace.append({"t": "Trophées et réalisations", "d": "100 trophées, points d'activité et récompenses à réclamer.", "i": "🏆", "col": AMBRE,
+                       "cb": lambda: self.page_realisations()})
+        if R("carte_avis"):
+            espace.append({"t": "Avis", "d": "Annonces, mises à jour et retour d'information au développeur.", "i": "💬", "col": CYAN,
+                           "tag": ("%d" % self.boite_non_lus()) if self.boite_non_lus() else "", "cb": lambda: self.page_avis()})
+        sections = []
+        if R("carte_suivi"):
+            sections.append(("Mon suivi", [self.atelier_item_accueil()]))
+        sections += [
             ("S'entraîner", [
                 {"t": "Entraînement", "d": "Séries de questions à ton rythme, avec chrono et combo.", "i": "🏋️", "col": CYAN,
                  "cb": lambda: self.selectionner_mode("Entraînement")},
@@ -164,9 +251,9 @@ class FonctionsPages:
                  "cb": lambda: self.afficher_menu_ia_parametres(None)},
             ]),
             ("Défis", [
-                {"t": "Niveaux d'activités", "d": "16 activités à débloquer selon ton rang.", "i": "🎯", "col": AMBRE, "tag": f"{n}/16",
+                {"t": "Niveaux d'activités", "d": "Des activités de TA classe à débloquer selon ton rang.", "i": "🎯", "col": AMBRE, "tag": (f"{n}/{self.compteur_activites()[1]}" if self.classe_reelle() else "🔒"),
                  "cb": lambda: self.afficher_sous_menu_niveaux_activites(None)},
-                {"t": "Sujets casse-tête", "d": "Paradoxes, énigmes et défis de géométrie.", "i": "🧩", "col": VERT,
+                {"t": "Sujets casse-tête", "d": "Des sujets propres à ta classe (bientôt en 3D animée).", "i": "🧩", "col": VERT, "tag": ("" if self.classe_reelle() else "🔒"),
                  "cb": lambda: self.afficher_sous_menu_sujets_casse_tete(None)},
             ]),
             ("Jouer à plusieurs", [
@@ -175,27 +262,10 @@ class FonctionsPages:
                 {"t": "Joueurs & stats en ligne", "d": "Recherche, joueurs en ligne, classement.", "i": "🌍", "col": BLEU, "tag": "EN LIGNE",
                  "cb": lambda: self.afficher_module_joueurs()},
             ]),
-            ("Mon espace", [
-                {"t": "Salle des rangs & statistiques", "d": "Ton grade, tes badges, tes graphiques et ton rival.", "i": "🏆", "col": AMBRE,
-                 "cb": lambda: self.afficher_sous_menu_evolution(None)},
-                {"t": "Scanner un énoncé", "d": "Photographie un exercice : je lis le texte sans internet, puis j'étudie la fonction, je dérive, je résous…", "i": "📷", "col": "#ff2bd6",
-                 "tag": "NOUVEAU", "etat": "new", "cb": lambda: self.page_scanner()},
-                {"t": "Étude de fonctions", "d": "Tape ou colle un énoncé : j'étudie la fonction pas à pas, avec tableau de variations et courbe animée.", "i": "📐", "col": "#ffb000",
-                 "tag": "NOUVEAU", "etat": "new", "cb": lambda: self.page_etude()},
-                {"t": "Graphes", "d": "Trace plusieurs courbes, zoome du bout des doigts, trouve racines, extremums et intersections.", "i": "📈", "col": "#00f0ff",
-                 "tag": "NOUVEAU", "etat": "new", "cb": lambda: self.page_graphes()},
-                {"t": "Atelier de calcul", "d": "Tes propres calculs ligne par ligne, avec un clavier mathématique : chaque étape est vérifiée.", "i": "✍️", "col": VERT,
-                 "cb": lambda: self.page_atelier()},
-                {"t": "Laboratoire 3D", "d": "Fonctions, dérivées, intégrales, suites, séries et théorèmes en 3D animée.", "i": "🧊", "col": MAG, "tag": "NOUVEAU", "etat": "new",
-                 "cb": lambda: self.page_labo3d()},
-                {"t": "Calculatrice", "d": "Scientifique, convertisseur et historique (interdite pendant les défis de calcul mental).", "i": "🧮", "col": VIOLET,
-                 "cb": lambda: self.locky_ouvrir_calculatrice()},
-                {"t": "Avis au développeur", "d": "Dis-nous ce que tu en penses.", "i": "💬", "col": CYAN,
-                 "cb": lambda: self.afficher_interface_avis_general(None)},
-            ]),
+            ("Mon espace", espace),
         ]
         bannieres = None
-        if self.est_primaire():                       # bannières et missions : réservées aux élèves du primaire
+        if self.primaire_visible():                   # profil primaire, OU réglage « Maths du primaire en permanence » (activé par défaut)
             bannieres = self.primaire_bannieres()
             sections.insert(0, ("Maths du primaire", [self.primaire_item_accueil()]))
         return self.page_menu("Math Quiz", f"Bienvenue, [b]{self.nom_utilisateur}[/b] : choisis une activité pour commencer.",
@@ -223,7 +293,7 @@ class FonctionsPages:
             chap = self.progression_officielle.get(cl) or []
             if chap:
                 items.append({"t": cl, "d": f"{len(chap)} chapitres au programme", "i": "📖", "col": CYAN, "tag": "PROGRAMME",
-                              "cb": lambda c=cl: self.initialiser_session_classe(SimpleNamespace(text=c))})
+                              "cb": (lambda c=cl: self.initialiser_session_classe(SimpleNamespace(text=c))) if self.mode_jeu == "Examen" else (lambda c=cl: self.page_classe_detail(c))})
             else:
                 items.append({"t": cl, "d": "Programme bientôt disponible", "i": "📖", "col": CYAN, "etat": "lock",
                               "msg": "Cette classe n'a pas encore de chapitres : choisis-en une autre."})
@@ -233,38 +303,40 @@ class FonctionsPages:
 
     # ------------------------------------------------------------------ niveaux d'activités
     def page_activites(self):
+        classe = self.classe_reelle()
+        if not classe:
+            return self.page_classe_requise("Niveaux d'activités", "Niveaux d'activités")
         idx_actuel = self.determiner_rang_et_details()[3]
         liste = self._rangs_liste()
         rang_actuel = liste[idx_actuel]["n"]
-        n = self._nb_activites_debloquees()
-        sections = []
-        for titre, a, b in GROUPES_ACTIVITES:
-            items = []
-            for nom, ic, desc in ACTIVITES[a:b]:
-                requis = self.obtenir_index_palier_requis(nom)
-                r = liste[requis]
-                if idx_actuel >= requis:
-                    items.append({"t": nom, "d": desc, "i": ic, "col": r["col"], "tag": "JOUER", "rang": {"b": r["b"], "col": r["col"], "v": ["", "I", "II", "III", "IV", "V"][r["v"]] or "★"},
-                                  "cb": lambda x=nom: self.lancer_activite_niveau(x)})
-                else:
-                    items.append({"t": nom, "d": f"Débloquée au rang {r['n']}", "i": ic, "col": r["col"], "etat": "lock",
-                                  "rang": {"b": r["b"], "col": r["col"], "v": ["", "I", "II", "III", "IV", "V"][r["v"]] or "★"},
-                                  "msg": f"Atteins le rang {r['n']} pour débloquer « {nom} » (tu es {rang_actuel})."})
-            sections.append((titre, items))
-        return self.page_menu("Niveaux d'activités", f"[b]{n}/16[/b] activités débloquées. Monte en rang pour accéder aux suivantes.",
-                              sections, retour=lambda: self.afficher_menu_principal_modes())
+        romain = ["", "I", "II", "III", "IV", "V"]
+        items = []
+        n = 0
+        for a, ouvert in self.activites_classe():
+            r = liste[a["rang"]]
+            badge = {"b": r["b"], "col": r["col"], "v": romain[r["v"]] or "★"}
+            if ouvert:
+                n += 1
+                items.append({"t": a["nom"], "d": a["desc"], "i": a["ic"], "col": r["col"], "tag": "JOUER", "rang": badge,
+                              "cb": lambda k=a["cle"]: self.lancer_activite_niveau(k)})
+            else:
+                items.append({"t": a["nom"], "d": f"Débloquée au rang {r['n']}", "i": a["ic"], "col": r["col"], "etat": "lock", "rang": badge,
+                              "msg": f"Atteins le rang {r['n']} pour débloquer « {a['nom']} » (tu es {rang_actuel})."})
+        total = len(items)
+        return self.page_menu(f"Niveaux d'activités · {classe}", f"[b]{n}/{total}[/b] activités de [b]{classe}[/b] débloquées. Monte en rang pour accéder aux suivantes.",
+                              [(f"Programme de {classe}", items)], retour=lambda: self.afficher_menu_principal_modes())
 
     def page_casse_tete(self):
-        items = [
-            {"t": "Paradoxes mathématiques", "d": "Des affirmations qui semblent fausses… et pourtant.", "i": "🌀", "col": MAG,
-             "cb": lambda: self.lancer_sujet_casse_tete("Paradoxes")},
-            {"t": "Énigmes algébriques", "d": "Trouve l'inconnue cachée derrière l'énigme.", "i": "🔮", "col": CYAN,
-             "cb": lambda: self.lancer_sujet_casse_tete("Énigmes")},
-            {"t": "Défis géométriques poussés", "d": "Figures, angles et raisonnements avancés.", "i": "📐", "col": VERT,
-             "cb": lambda: self.lancer_sujet_casse_tete("Géométrie")},
-        ]
-        return self.page_menu("Sujets casse-tête", f"Prépare tes neurones, [b]{self.nom_utilisateur}[/b]. Choisis un défi logique.",
-                              [("Défis logiques", items)], retour=lambda: self.afficher_menu_principal_modes())
+        classe = self.classe_reelle()
+        if not classe:
+            return self.page_classe_requise("Sujets casse-tête", "Sujets casse-tête")
+        couleurs = [MAG, CYAN, VERT]
+        items = [{"t": c["nom"], "d": c["desc"], "i": c["ic"], "col": couleurs[k % 3], "cb": lambda x=c["cle"]: self.lancer_sujet_casse_tete(x)}
+                 for k, c in enumerate(self.casse_tetes_classe())]
+        bientot = [{"t": "Casse-tête en 3D animée", "d": "Bientôt : manipule des figures en 3D, animées, pour résoudre les défis.", "i": "🧊", "col": VIOLET,
+                    "tag": "BIENTÔT", "etat": "lock", "msg": "Les casse-tête en 3D animée arrivent bientôt. Reste connecté aux mises à jour !"}]
+        return self.page_menu(f"Sujets casse-tête · {classe}", f"Prépare tes neurones, [b]{self.nom_utilisateur}[/b]. Voici les défis logiques de ta classe.",
+                              [(f"Défis de {classe}", items), ("À venir", bientot)], retour=lambda: self.afficher_menu_principal_modes())
 
     # ------------------------------------------------------------------ multijoueur
     def page_hub(self):

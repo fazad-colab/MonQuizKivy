@@ -93,7 +93,7 @@ function palN(val,max,cls,taille){      /* val blocs allumés sur max (ex. 6/7 j
 
 var P=(function(){
   var vue='home',glisse=false;
-  var TITRES={home:'PARAMÈTRES',compte:'MON COMPTE',audio:'RÉGLAGES AUDIO',dev:'DÉVELOPPEUR',reseau:'RÉSEAU',apropos:'À PROPOS & VERSION'};
+  var TITRES={home:'PARAMÈTRES',general:'PARAMÈTRES GÉNÉRAUX',compte:'MON COMPTE',audio:'RÉGLAGES AUDIO',dev:'DÉVELOPPEUR',reseau:'RÉSEAU',apropos:'À PROPOS & VERSION'};
   function $(i){return document.getElementById(i);}
   function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
   function carte(ic,t,s,clic,cls){return '<div class="pc '+(cls||'')+'" onclick="'+clic+'"><span class="ic">'+ic+'</span><span class="tx"><b>'+t+'</b>'+(s?'<small>'+s+'</small>':'')+'</span><span class="ch">›</span></div>';}
@@ -107,7 +107,9 @@ var P=(function(){
 
   function vHome(S){
     var c=S.compte||{};
-    return cat('Compte & données')+
+    return cat('Général')+
+      carte('🎛️','Paramètres généraux','Activer ou désactiver : primaire, cartes de l\'accueil, animations, alertes…',"P.go('general')",'or')+
+      cat('Compte & données')+
       carte('👤','Mon compte',c.connecte?('Connecté : '+esc(c.nom)):'Non connecté — connexion, données, infos personnelles',"P.go('compte')",'or')+
       cat('Son')+carte('🔊','Réglages audio','Musique, volumes, sons d\'interaction, mode silencieux',"P.go('audio')",'mg')+
       cat('Réseau')+carte('📡','Serveur & Internet','Internet ou Wi-Fi de la classe',"P.go('reseau')",'')+
@@ -117,6 +119,17 @@ var P=(function(){
       carte('🦊','Profil de Locky & calculatrice','Niveau, analyse, records',"LK.act('locky')",'vi')+
       carte('ℹ️','À propos & Version','Confidentialité, conditions, développeur, licence',"P.go('apropos')",'')+
       '<div class="ver">'+esc(S.version||'')+'</div>';
+  }
+  function togR(it){
+    return '<div class="opt"><div class="l"><span style="display:flex;gap:10px;align-items:center;min-width:0"><span style="font-size:20px">'+it.i+'</span><span><b style="color:#fff;font-size:13px">'+esc(it.t)+'</b><br><span class="mut" style="font-size:11px;line-height:1.35">'+esc(it.d)+'</span></span></span>'+
+      '<div class="tog'+(it.on?' on':'')+'" onclick="P.reglage(\''+it.k+'\','+(it.on?'false':'true')+')"></div></div></div>';
+  }
+  function vGeneral(S){
+    var G=S.reglages||[];
+    var h='<div class="stat">Active ou désactive les fonctions selon tes besoins. Les changements sont enregistrés tout de suite.</div>';
+    G.forEach(function(g){h+='<div class="sec"><h3>'+esc(g.g)+'</h3>'+g.items.map(togR).join('')+'</div>';});
+    return h+'<div class="big" style="margin-top:6px" onclick="P.reglage(\'__defaut__\',1)">↺ REMETTRE PAR DÉFAUT</div>'+
+      '<div class="mut" style="margin:6px 2px;text-align:center">Les rappels (notifications) ne sont pas modifiés par cette remise à zéro.</div>';
   }
   function vCompte(S){
     var c=S.compte||{};
@@ -156,11 +169,22 @@ var P=(function(){
       carte('🔎','Rechercher « Omnimath » sur Google','Retrouver toutes les infos',"LK.lien('google')",'or');
   }
   function vApropos(S){
-    return '<div class="warn">⚠️ <b>Application non 100 % hors ligne.</b> Le quiz, l\'entraînement, l\'examen, les défis, les cours et la calculatrice fonctionnent sans Internet. '+
-      'Mais le compte (création, connexion, vérification e-mail, changement de mot de passe ou d\'e-mail), la sauvegarde/synchronisation, le classement, les salles en ligne, l\'assistant IA, les requêtes libres et l\'envoi d\'avis exigent une connexion.</div>'+
+    return '<div class="warn">⚠️ <b>Application non 100 % hors ligne.</b> Le quiz, l\'entraînement, l\'examen, les défis, les cours, la calculatrice, les maths du primaire (bâtonnets et opérations posées), le scanner, l\'étude de fonctions, les graphes, le labo 3D et l\'atelier fonctionnent sans Internet. '+
+      'Mais le compte (création, connexion, vérification e-mail, changement de mot de passe ou d\'e-mail), la sauvegarde/synchronisation, le classement, les salles en ligne, l\'assistant IA, les requêtes libres, le partage de solutions de défis et l\'envoi d\'avis exigent une connexion.</div>'+
       '<div class="sec"><h3>Version</h3><div style="font-size:14px;color:#fff;font-weight:800">Math Quiz Comores</div><div class="mut">'+esc(S.version||'')+'<br>Édité par Omnimath — Comores</div></div>'+
+      '<details open><summary>NOUVEAUTÉS DE CETTE VERSION</summary><div class="tx">'+
+        '<p>🎛️ <b>Paramètres généraux</b> : des interrupteurs pour activer ou désactiver les fonctions de l\'appli (primaire en permanence, cartes de l\'accueil, animations, alertes…).</p>'+
+        '<p>🌟 <b>Maths du primaire</b> (CP à CM2) : mission du jour, 5 jeux, étoiles, série de jours et trophées.</p>'+
+        '<p>🌈 <b>Bâtonnets colorés</b> (CP) et ✏️ <b>opérations posées</b> (CE1 à CM2) à la place de la calculatrice.</p>'+
+        '<p>🔥 <b>Raccourci calculatrice</b> : une petite icône lumineuse sur le bord gauche de l\'écran. En primaire, l\'outil s\'ouvre en fenêtre flottante par-dessus ton défi, sans le quitter.</p>'+
+        '<p>📷 <b>Scanner d\'énoncés</b> : lecture du texte sur le téléphone, sans Internet.</p>'+
+        '<p>📐 <b>Étude de fonctions</b>, 📈 <b>Graphes</b> et 🧊 <b>Laboratoire 3D</b>.</p>'+
+        '<p>✍️ <b>Atelier de calcul</b> et 🎯 <b>Défis & suivi</b>, avec partage de solutions pour les comptes connectés.</p>'+
+        '<p>🔔 <b>Rappels quotidiens</b> (Android, désactivés par défaut).</p>'+
+        '<p>🦊 <b>Locky</b> au premier plan : menu rapide, calculatrice intégrée, messages réglables.</p>'+
+        '</div></details>'+
       '<details><summary>POLITIQUE DE CONFIDENTIALITÉ</summary><div class="tx">'+
-        '<p><b>1. Données concernées.</b> Nom, île de résidence, adresse e-mail, mot de passe, identifiant du joueur ; classe, niveau, âge et sexe (si tu les renseignes) ; progression (points de rang, XP, statistiques par chapitre, scores) ; numéro WhatsApp (facultatif) ; contenus que tu envoies volontairement (avis, requêtes à l\'assistant IA).</p>'+
+        '<p><b>1. Données concernées.</b> Nom, île de résidence, adresse e-mail, mot de passe, identifiant du joueur ; classe, niveau, âge et sexe (si tu les renseignes) ; progression (points de rang, XP, statistiques par chapitre, scores) ; numéro WhatsApp (facultatif) ; contenus que tu envoies volontairement (avis, requêtes à l\'assistant IA, solutions de défis que tu choisis de partager).</p>'+
         '<p><b>2. Finalités.</b> Gérer ton compte, sauvegarder et synchroniser ta progression, afficher le classement, faire fonctionner les salles en ligne et l\'assistant IA, améliorer l\'application.</p>'+
         '<p><b>3. Sécurité.</b> Le mot de passe n\'est jamais stocké en clair : seule une empreinte chiffrée est conservée. L\'appli garde uniquement un jeton de session ; les échanges avec le serveur sont authentifiés par ce jeton.</p>'+
         '<p><b>4. Partage.</b> Tes données ne sont ni vendues ni utilisées pour de la publicité. Ton nom, ton île et ta progression peuvent apparaître aux autres joueurs dans le classement et les salles en ligne.</p>'+
@@ -168,7 +192,8 @@ var P=(function(){
         '<p><b>6. Tes droits.</b> Paramètres › Mon compte : consulter tes données, les modifier (nom, classe, île, e-mail, mot de passe), supprimer tes données en ligne, effacer la progression de ce téléphone.</p>'+
         '<p><b>7. Conservation.</b> Tes données sont conservées tant que ton compte existe ; elles sont supprimées du serveur sur ta demande.</p>'+
         '<p><b>8. Élèves mineurs.</b> L\'usage par un mineur se fait avec l\'accord d\'un parent, tuteur ou enseignant.</p>'+
-        '<p><b>9. Contact.</b> Via les liens de « Rester connecté au Développeur ».</p></div></details>'+
+        '<p><b>9. Scanner.</b> Les photos du Scanner d\'énoncés sont lues sur ton téléphone : elles ne sont pas envoyées au serveur.</p>'+
+        '<p><b>10. Contact.</b> Via les liens de « Rester connecté au Développeur ».</p></div></details>'+
       '<details><summary>CONDITIONS D\'UTILISATION</summary><div class="tx">'+
         '<p><b>1. Objet.</b> Math Quiz Comores est une application éducative gratuite d\'entraînement aux mathématiques et aux sciences.</p>'+
         '<p><b>2. Compte.</b> Tu es responsable de la confidentialité de ton mot de passe et de l\'exactitude de tes informations. Un compte est strictement personnel.</p>'+
@@ -192,7 +217,7 @@ var P=(function(){
   function rendre(force){
     if(glisse&&!force)return;
     var S=LK.etat(),sc=$('pcorps'),top=force?0:sc.scrollTop;
-    var f={home:vHome,compte:vCompte,audio:vAudio,dev:vDev,reseau:vReseau,apropos:vApropos}[vue]||vHome;
+    var f={home:vHome,general:vGeneral,compte:vCompte,audio:vAudio,dev:vDev,reseau:vReseau,apropos:vApropos}[vue]||vHome;
     $('pTitre').textContent=TITRES[vue]||'PARAMÈTRES';
     $('pBack').textContent=vue==='home'?'⚙':'‹';
     sc.innerHTML=f(S);sc.scrollTop=top;
@@ -203,6 +228,9 @@ var P=(function(){
     retour:function(){if(vue==='home')LK.fermer();else{vue='home';rendre(true);}},
     reset:function(){vue='home';},
     g:function(b){glisse=!!b;if(!b)setTimeout(function(){rendre();},50);},
+    reglage:function(k,v){
+      if(k!=='__defaut__'){var S=LK.etat();(S.reglages||[]).forEach(function(g){g.items.forEach(function(it){if(it.k===k)it.on=!!v;});});}
+      LK.ev({a:'reglage',k:k,v:v});if(k!=='__defaut__')rendre();},
     audio:function(k,v){var S=LK.etat();if(!S.audio)S.audio={};if(k!=='suivante')S.audio[k]=v;LK.ev({a:'audio',k:k,v:v});if(k!=='suivante')rendre(true);},
     curseur:function(k,v,cls){v=parseInt(v,10);var S=LK.etat();if(!S.audio)S.audio={};S.audio[k]=v;
       $('lv_'+k).textContent=v+'%';var bl=$('pl_'+k).querySelectorAll('i'),on=Math.round(v/100*bl.length);

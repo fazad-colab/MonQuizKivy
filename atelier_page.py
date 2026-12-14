@@ -888,6 +888,7 @@ var ATL=(function(){
   function vueMur(){
     var h='<div class="atl-t">Mur des solutions</div><div class="atl-vide">Les solutions <b>retenues</b> par l\'équipe. Lis comment d\'autres ont raisonné, et vote 👍 pour celles qui t\'ont aidé.</div><div class="atl-chips">';
     ['college','lycee','univ'].forEach(function(n){h+='<span class="'+(mur.niveau===n?'on':'')+'" onclick="ATL.murNiveau(\''+n+'\')">'+C.NIV[n]+'</span>';});h+='</div>';
+    if(mur.hors)h+='<div class="atl-vide">📴 Hors ligne : solutions enregistrées le '+esc(mur.hors)+'. Elles se mettent à jour dès que tu te reconnectes.</div>';
     if(mur.charge)h+='<div class="atl-vide">Chargement…</div>';
     else if(mur.m)h+='<div class="atl-vide">'+esc(mur.m)+'</div>';
     else if(!mur.l||!mur.l.length)h+='<div class="atl-vide">Aucune solution retenue pour ce niveau pour l\'instant. Termine un problème et partage la tienne : elle sera peut-être la première !</div>';
@@ -897,7 +898,7 @@ var ATL=(function(){
         '<div class="atl-vote'+(s.moi?' on':'')+'" onclick="ATL.voter('+s.id+')">👍 '+s.votes+(s.mien?'':(s.moi?' · tu as voté':' · utile ?'))+'</div></div>';});
     $('atlCorps').innerHTML=h;majEntete('MUR DES SOLUTIONS');
   }
-  function murRes(r){mur.charge=false;if(r.ok){mur.l=r.l;mur.m='';}else{mur.l=null;mur.m=r.m||'Impossible de charger le mur.';}if(vue==='mur')rendre();}
+  function murRes(r){mur.charge=false;mur.hors=r.ok&&r.hors?(r.t||'enregistré'):'';if(r.ok){mur.l=r.l;mur.m='';}else{mur.l=null;mur.m=r.m||'Impossible de charger le mur.';}if(vue==='mur')rendre();}
   function voteRes(id,r){if(!r.ok){toast('✖ '+esc(r.m||'Vote impossible.'));return;}(mur.l||[]).forEach(function(s){if(s.id===id){s.votes=r.votes;s.moi=r.moi;}});if(vue==='mur')rendre();}
   // ======================================================================= atelier libre (carnet)
   function nouveau(titre,consigne,premiere){
