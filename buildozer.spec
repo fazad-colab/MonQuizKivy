@@ -3,10 +3,10 @@ title = Math Quiz Comores — Arène des Maths
 package.name = quizapp_comores
 package.domain = org.fazad
 source.dir = .
-source.include_exts = py,png,jpg,kv,atlas,ogg,mp3,wav,json,html,js,css,woff,woff2,ttf
+source.include_exts = py,png,jpg,jpeg,kv,atlas,ogg,mp3,wav,json,html,js,css,woff,woff2,ttf
 source.include_patterns = katex/*,katex/contrib/*,katex/fonts/*,sons/*,musiques/*,badges/*,icone_appli/*
 
-version = 1.6.13
+version = 1.6.16
 requirements = python3,kivy,plyer@https://github.com/kivy/plyer/archive/master.zip,pillow,android,pyjnius,requests,urllib3,certifi,idna,chardet
 
 
@@ -17,9 +17,12 @@ android.api = 34
 android.minapi = 21
 android.ndk = 28c
 
-icon.filename = badges/logo.png
+icon.filename = badges/logo.jpeg
+presplash.filename = %(source.dir)s/badges/logo.jpeg
+android.presplash_color = #000000
 
-android.permissions = INTERNET,ACCESS_NETWORK_STATE,POST_NOTIFICATIONS
+android.permissions = INTERNET,ACCESS_NETWORK_STATE,POST_NOTIFICATIONS,READ_EXTERNAL_STORAGE,WRITE_EXTERNAL_STORAGE,READ_MEDIA_IMAGES,READ_MEDIA_VIDEO,READ_MEDIA_AUDIO
+
 android.release_artifact = apk
 android.sign = True
 android.debug = False
