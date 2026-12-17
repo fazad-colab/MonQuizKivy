@@ -21,8 +21,8 @@ android.api = 34
 android.minapi = 21
 android.ndk = 28c
 
-icon.filename = badges/logo.jpeg
-presplash.filename = %(source.dir)s/badges/logo.jpeg
+icon.filename = badges/logo.png
+presplash.filename = %(source.dir)s/badges/presplash.png
 android.presplash_color = #000000
 
 # Autorisations :
