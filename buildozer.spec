@@ -4,7 +4,7 @@ package.name = quizapp_comores
 package.domain = org.fazad
 source.dir = .
 source.include_exts = py,png,jpg,jpeg,kv,atlas,ogg,mp3,wav,json,html,js,css,woff,woff2,ttf
-source.include_patterns = katex/*,katex/contrib/*,katex/fonts/*,sons/*,musiques/*,badges/*,icone_appli/*
+source.include_patterns = Katex/*,Katex/contrib/*,Katex/fonts/*,sons/*,musiques/*,badges/*,icone_appli/*
 
 # (list) Fichiers qui ne doivent JAMAIS entrer dans l'APK : code du serveur (flask_app.py, *_serveur.py, wsgi), tests, console d'administration,
 # site web, documentation et surtout email_config.json (mot de passe SMTP) et les clés de signature.
@@ -16,7 +16,7 @@ requirements = python3,kivy,plyer@https://github.com/kivy/plyer/archive/master.z
 
 orientation = portrait
 fullscreen = 0
-android.arch = arm64-v8a
+android.archs = arm64-v8a
 android.api = 34
 android.minapi = 21
 android.ndk = 28c

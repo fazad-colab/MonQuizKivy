@@ -164,16 +164,15 @@ jobs:
     - name: Pre-build to download SDK/NDK
       timeout-minutes: 30
       run: |
+        set +e
         yes | buildozer android debug 2>&1 | tee prebuild.log
-        RC=${PIPESTATUS[0]}
+        PIPE_STATUS=("${PIPESTATUS[@]}")
+        set -e
+        RC=${PIPE_STATUS[1]}
         if [ "$RC" -ne 0 ]; then
-          echo "::warning::Le pre-build a échoué (code $RC). 80 dernières lignes :"
+          echo "::error::Le pré-build Buildozer a échoué (code $RC). 80 dernières lignes :"
           tail -n 80 prebuild.log
-          if [ ! -d ".buildozer/android/platform/android-sdk" ]; then
-            echo "::error::Le SDK interne de Buildozer n'a pas été téléchargé et le pre-build a échoué. Impossible de continuer."
-            exit 1
-          fi
-          echo "Le SDK Buildozer existe quand même, on continue."
+          exit "$RC"
         fi
 
     # ============================================================
