@@ -2,7 +2,7 @@
 
 > **Une application mobile Android éducative et interactive conçue pour accompagner les élèves et étudiants comoriens dans l'apprentissage et la maîtrise des mathématiques.**
 
-![Version](https://img.shields.io/badge/version-1.6.16-blue)
+![Version](https://img.shields.io/badge/version-1.7.0-blue)
 ![Python](https://img.shields.io/badge/Python-3.10+-yellow)
 ![Kivy](https://img.shields.io/badge/Kivy-Android-green)
 ![License](https://img.shields.io/badge/License-Tous%20droits%20r%C3%A9serv%C3%A9s-red)
