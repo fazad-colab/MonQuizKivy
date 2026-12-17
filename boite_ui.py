@@ -23,15 +23,6 @@ class FonctionsBoite:
         self._photos_attente = []
         self._boite_horloge = None
 
-    def boite_demarrer(self):
-        """Synchronisation de fond : au plus une toutes les 10 minutes."""
-        try:
-            from kivy.clock import Clock
-            if self._boite_horloge is None:
-                self._boite_horloge = Clock.schedule_interval(lambda dt: self.boite_sync(), 600)
-        except Exception:
-            pass
-
     def _bandeau_boite(self):
         """« Hors ligne » : les messages déjà reçus restent lisibles ; la date de la dernière mise à jour est indiquée."""
         t = self.boite.get("derniere_maj_ok", 0.0)

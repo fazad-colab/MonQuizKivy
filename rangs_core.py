@@ -60,14 +60,14 @@ def index_depuis_points(points, nb_rangs=51):
 
 
 def indexer_badges(dossier):
-    """{clé normalisée sans extension: nom de fichier} ; le PNG l'emporte sur le JPG si les deux existent."""
+    """{clé normalisée sans extension: nom de fichier} ; le JPEG l'emporte sur le PNG si les deux existent (plus léger)."""
     res = {}
     try:
         for f in sorted(os.listdir(dossier)):
             stem, ext = os.path.splitext(f)
             if ext.lower() in EXTENSIONS:
                 k = _norm(stem)
-                if k not in res or ext.lower() == ".png":
+                if k not in res or ext.lower() in (".jpg", ".jpeg"):
                     res[k] = f
     except Exception:
         pass

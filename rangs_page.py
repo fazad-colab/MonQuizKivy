@@ -267,7 +267,12 @@ var R=(function(){
   /* ---------------- classement ---------------- */
   function vClas(d){
     var c=d.clas||{};
-    if(c.hors_ligne)return '<div class="stat off">○ Hors ligne : le classement mondial demande une connexion Internet et un compte.<br>Ton rang local : <b>'+esc(cur().n)+'</b> · '+d.total_rp+' RP.</div>';
+    if(c.hors_ligne){
+      var loc='<br>Ton rang local : <b>'+esc(cur().n)+'</b> · '+d.total_rp+' RP.';
+      if(c.motif==='compte')return '<div class="stat off">🔑 Internet fonctionne, mais tu n\'es pas connecté à un compte : le classement mondial en demande un.'+loc+'<br><br><button style="width:100%;border:1px solid var(--ok);border-radius:12px;padding:12px;background:rgba(0,255,150,.15);color:#fff;font-weight:800;font-family:inherit" onclick="LK.ev({a:\'evo\',k:\'compte\'})">SE CONNECTER / CRÉER UN COMPTE</button></div>';
+      if(c.motif==='serveur')return '<div class="stat off">○ Le serveur ne répond pas pour le moment (ta connexion Internet semble correcte). Réessaie dans un instant.'+loc+'</div>';
+      return '<div class="stat off">○ Pas de connexion Internet : le classement mondial en a besoin.'+loc+'</div>';
+    }
     if(!c.charge)return '<div class="stat">Chargement du classement…</div>';
     var copie=c.copie?'<div class="stat off">📴 Hors ligne : classement enregistré le '+esc(c.copie)+'. Il se met à jour dès que tu te reconnectes.</div>':'';
     if(!c.lignes||!c.lignes.length)return '<div class="stat off">Le classement est vide pour le moment.</div>';

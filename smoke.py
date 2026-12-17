@@ -1,6 +1,7 @@
 import sys, types, json
 # --- faux modules Kivy minimaux (aucun n'est utilisé par les pages testées)
 from types import SimpleNamespace
+from cache_ligne import FonctionsCacheLigne
 import succes_ui, boite_ui, cours_ui, programme_ui, pages_ui
 from moteur_quiz import PROGRESSION_OFFICIELLE
 from pages_ui import FonctionsPages
@@ -9,7 +10,7 @@ class Ov:
     def __init__(s): s.pret=True; s.mode="avatar"; s.js_log=[]
     def regler_mode(s,m): s.mode=m
     def js(s,c): s.js_log.append(c)
-class Host(succes_ui.FonctionsSucces, boite_ui.FonctionsBoite, cours_ui.FonctionsCours, programme_ui.FonctionsProgramme, FonctionsPages):
+class Host(FonctionsCacheLigne, succes_ui.FonctionsSucces, boite_ui.FonctionsBoite, cours_ui.FonctionsCours, programme_ui.FonctionsProgramme, FonctionsPages):
     def __init__(s):
         s.locky_overlay=Ov(); s.pages_defauts(); s.succes_init(); s.boite_init()
         s.stats_chapitres={c:[0,0] for ch in PROGRESSION_OFFICIELLE.values() for c in ch}
@@ -17,7 +18,7 @@ class Host(succes_ui.FonctionsSucces, boite_ui.FonctionsBoite, cours_ui.Fonction
         s.xp=0; s.niveau_profil=3; s.points_de_rang=250; s.combo=4; s.temps_debut_question=0
         s.classe_utilisateur="3ème"; s.classe_actuelle="3ème"; s.mode_jeu="Entraînement"; s.jeton_compte="tok"
         s.fiches_latex={"6ème":[("Priorités","Multiplications d'abord.")]}
-        s.appels=[]; s.mascotte=SimpleNamespace(bulle_label=SimpleNamespace(text=""))
+        s.appels=[]; s.mascotte=SimpleNamespace(bulle_label=SimpleNamespace(text="")); s.locky_dire=lambda t: setattr(s.mascotte.bulle_label,"text",t)
         s.btn_parametres=object(); s.info_layout=SimpleNamespace(children=[])
     def sauvegarder_donnees_locales(s): s.appels.append("save")
     def api(s,chemin,corps,ok,err,timeout=5,**k):

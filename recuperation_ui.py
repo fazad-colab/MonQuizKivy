@@ -18,11 +18,8 @@ import re
 import webbrowser
 
 from kivy.clock import Clock
-from kivy.metrics import dp
-from kivy.uix.boxlayout import BoxLayout
 from kivy.utils import platform
 
-from en_ligne import CYAN, PANEL2, ROUGE, VERT, bouton, champ, etiquette
 
 RE_TOKEN = re.compile(r"^[A-Za-z0-9_\-]{20,100}$")
 SCHEMA = "omnimath://"
@@ -40,13 +37,29 @@ class FonctionsRecuperation:
     def url_mdp_oublie(self):
         return str(getattr(self, "url_serveur", "") or "https://fazadnassur.pythonanywhere.com").rstrip("/") + "/mot-de-passe-oublie"
 
+    def _ouvrir_url(self, url):
+        """Android : intention système ACTION_VIEW (fiable partout) ; sinon le module webbrowser."""
+        if platform == "android":
+            try:
+                from jnius import autoclass
+                Intent = autoclass("android.content.Intent")
+                Uri = autoclass("android.net.Uri")
+                activite = autoclass("org.kivy.android.PythonActivity").mActivity
+                activite.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                return True
+            except Exception:
+                pass
+        return bool(webbrowser.open(url))
+
     def ouvrir_mdp_oublie(self, *args):
         if not getattr(self, "en_ligne", False):
             self.toast("Active Internet pour ouvrir le site Omnimath.", 3)
             return
         try:
-            webbrowser.open(self.url_mdp_oublie())
+            ok = self._ouvrir_url(self.url_mdp_oublie())
         except Exception:
+            ok = False
+        if not ok:
             self.toast("Impossible d'ouvrir le navigateur : va sur " + self.url_mdp_oublie(), 5)
 
     # ------------------------------------------------------------------ lien reçu par e-mail
@@ -128,35 +141,26 @@ class FonctionsRecuperation:
     def recup_fenetre_mdp(self):
         if not self._recup_ticket:
             return
-        c = BoxLayout(orientation="vertical", padding=dp(12), spacing=dp(8))
-        c.add_widget(etiquette("Tu es connecté ✔\nChoisis maintenant ton nouveau mot de passe.", taille="15sp"))
-        f1 = self._champ_mdp("Nouveau mot de passe (6 caractères minimum)")
-        f2 = self._champ_mdp("Confirme le nouveau mot de passe")
-        msg = etiquette("", taille="13sp")
-        p = self._popup("Nouveau mot de passe", c, (0.92, 0.72), fermable=False)
-        c.add_widget(f1)
-        c.add_widget(f2)
-        c.add_widget(self._bouton_voir_mdp(f1, f2))
-        c.add_widget(msg)
 
-        def enregistrer():
-            if len(f1.text) < 6:
-                return self._message(msg, "6 caractères minimum.")
-            if f1.text != f2.text:
-                return self._message(msg, "Les deux mots de passe sont différents.")
-            self._message(msg, "Enregistrement…", erreur=False)
+        def enregistrer(d):
+            n1, n2 = d.get("n1") or "", d.get("n2") or ""
+            if len(n1) < 6:
+                return self._form_msg("6 caractères minimum.")
+            if n1 != n2:
+                return self._form_msg("Les deux mots de passe sont différents.")
+            self._form_msg("Enregistrement…", True)
 
             def ok(_r):
                 self._recup_ticket = ""
-                p.dismiss()
                 self.toast("Mot de passe modifié ✔", 3)
+                self.page_retour_ou_fermer()
+            self.api("/api/lien/nouveau_mdp", {"ticket": self._recup_ticket, "nouveau": n1}, ok=ok, err=lambda m: self._form_msg(str(m)), timeout=12)
 
-            self.api("/api/lien/nouveau_mdp", {"ticket": self._recup_ticket, "nouveau": f1.text}, ok=ok,
-                     err=lambda m: self._message(msg, str(m)), timeout=12)
-
-        def plus_tard():
+        def plus_tard(d):
             self._recup_ticket = ""
-            p.dismiss()
-        c.add_widget(bouton("Enregistrer le mot de passe", VERT, enregistrer, h=50, neon=VERT))
-        c.add_widget(bouton("Plus tard", PANEL2, plus_tard, h=42, font="14sp"))
-        p.open()
+            self.page_retour_ou_fermer()
+        self.page_menu("Nouveau mot de passe", "Tu es connecté ✔ Choisis maintenant ton nouveau mot de passe.",
+                       form={"champs": [{"id": "n1", "l": "Nouveau mot de passe (6 caractères minimum)", "t": "password", "ac": "new-password"},
+                                        {"id": "n2", "l": "Confirme le nouveau mot de passe", "t": "password", "ac": "new-password"}],
+                             "boutons": [{"k": "go", "l": "ENREGISTRER LE MOT DE PASSE", "c": "ok"}, {"k": "non", "l": "PLUS TARD", "c": "lien"}]},
+                       form_cb={"go": enregistrer, "non": plus_tard}, racine=True, retour=None, dock=False, btns=[])

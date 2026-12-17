@@ -14,10 +14,8 @@ import webbrowser
 from kivy.clock import Clock
 from kivy.graphics import Color, Line, RoundedRectangle
 from kivy.metrics import dp
-from kivy.uix.boxlayout import BoxLayout
-from kivy.uix.button import Button
 
-from en_ligne import AMBRE, CYAN, PANEL2, ROUGE, VERT, SoundManager, bouton, champ, etiquette
+from en_ligne import SoundManager
 
 VERSION_APP = "Version Bêta (testeurs) — mise à jour de décembre 2026"      # ← à modifier à chaque publication
 
@@ -156,22 +154,9 @@ class FonctionsParametres:
         if f:
             Clock.schedule_once(lambda dt: f(), 0.05)
 
-    def _retour_parametres(self):
-        self.afficher_menu_principal_modes()
-        Clock.schedule_once(lambda dt: self.ouvrir_menu_parametres(), 0.25)
-
     # ================================================================= informations personnelles
     def afficher_infos_perso(self):
-        if self.page_infos_perso():
-            return
-        self._ecran("Informations personnelles", "Choisis ce que tu veux modifier.", 0.14)
-        L = self.interaction_layout
-        L.add_widget(bouton("Nom, classe, âge, sexe", PANEL2, lambda: self.afficher_formulaire_modification_infos(None), neon=AMBRE))
-        L.add_widget(bouton("Île de résidence", PANEL2, lambda: self._si_compte(self.afficher_modifier_ile), neon=CYAN))
-        L.add_widget(bouton("Adresse e-mail", PANEL2, lambda: self._si_compte(self.afficher_modifier_email), neon=CYAN))
-        L.add_widget(bouton("Mot de passe", PANEL2, lambda: self._si_compte(self.afficher_modifier_mdp), neon=CYAN))
-        L.add_widget(bouton("« Retour aux paramètres", ROUGE, self._retour_parametres, h=48, neon=ROUGE))
-        self._fixer_hauteur()
+        self.page_infos_perso()
 
     def _si_compte(self, f):
         if not getattr(self, "jeton_compte", ""):
@@ -179,105 +164,18 @@ class FonctionsParametres:
             return
         f()
 
-    def _ecran_formulaire(self, titre, texte):
-        self._ecran(titre, texte, 0.2)
-        return self.interaction_layout, etiquette("", taille="14sp")
-
     def afficher_modifier_mdp(self):
-        if self.page_modifier_mdp():
-            return
-        L, msg = self._ecran_formulaire("Changer le mot de passe", "Saisis ton mot de passe actuel puis le nouveau.")
-        f_old = self._champ_mdp("Mot de passe actuel")
-        f_new = self._champ_mdp("Nouveau mot de passe (6 caractères minimum)")
-        f_new2 = self._champ_mdp("Confirmer le nouveau mot de passe")
-        for w in (f_old, f_new, f_new2):
-            L.add_widget(w)
-        L.add_widget(self._bouton_voir_mdp(f_old, f_new, f_new2))
-        L.add_widget(msg)
-
-        def valider():
-            if not f_old.text:
-                return self._message(msg, "Saisis ton mot de passe actuel.")
-            if len(f_new.text) < 6:
-                return self._message(msg, "Le nouveau mot de passe doit contenir au moins 6 caractères.")
-            if f_new.text != f_new2.text:
-                return self._message(msg, "Les deux nouveaux mots de passe sont différents.")
-            if f_new.text == f_old.text:
-                return self._message(msg, "Le nouveau mot de passe doit être différent de l'ancien.")
-
-            def succes(res):
-                self.toast("Mot de passe modifié")
-                self.afficher_infos_perso()
-            self._envoyer_compte("/api/compte/mot_de_passe", {"ancien": f_old.text, "nouveau": f_new.text}, msg, succes)
-        L.add_widget(bouton("Enregistrer le mot de passe", VERT, valider, h=54, font="18sp", neon=VERT))
-        L.add_widget(bouton("« Retour", ROUGE, self.afficher_infos_perso, h=48, neon=ROUGE))
-        self._fixer_hauteur()
+        self.page_modifier_mdp()
 
     def afficher_modifier_email(self):
-        if self.page_modifier_email():
-            return
-        L, msg = self._ecran_formulaire("Changer l'e-mail", f"E-mail actuel : {self.email_utilisateur or '—'}\n"
-                                        "Un code de vérification sera envoyé à la nouvelle adresse.")
-        f_mail = champ("Nouvelle adresse e-mail")
-        f_mail.input_type = "mail"
-        f_mdp = self._champ_mdp("Mot de passe actuel")
-        L.add_widget(f_mail)
-        L.add_widget(f_mdp)
-        L.add_widget(self._bouton_voir_mdp(f_mdp))
-        L.add_widget(msg)
-
-        def valider():
-            from comptes_ui import RE_EMAIL
-            mail = f_mail.text.strip().lower()
-            if not RE_EMAIL.match(mail):
-                return self._message(msg, "Adresse e-mail invalide.")
-            if not f_mdp.text:
-                return self._message(msg, "Saisis ton mot de passe actuel.")
-
-            def succes(res):
-                self.email_utilisateur = mail
-                self.sauvegarder_donnees_locales()
-                self._jeton_attente = self.jeton_compte
-                if not res.get("email_envoye"):
-                    self.toast("Envoi d'e-mails indisponible pour l'instant : redemande le code plus tard")
-                self.afficher_verification_email(obligatoire=False, nouveau=False)
-            self._envoyer_compte("/api/compte/email", {"email": mail, "mot_de_passe": f_mdp.text}, msg, succes)
-        L.add_widget(bouton("Changer l'e-mail", VERT, valider, h=54, font="18sp", neon=VERT))
-        L.add_widget(bouton("« Retour", ROUGE, self.afficher_infos_perso, h=48, neon=ROUGE))
-        self._fixer_hauteur()
+        self.page_modifier_email()
 
     def afficher_modifier_ile(self):
-        if self.page_modifier_ile():
-            return
-        L, msg = self._ecran_formulaire("Changer l'île", f"Île actuelle : {self.ile_utilisateur or '—'}")
-        etat = {"ile": self.ile_utilisateur}
-        L.add_widget(self._selecteur_ile(etat))
-        L.add_widget(msg)
-
-        def valider():
-            if not etat.get("ile"):
-                return self._message(msg, "Choisis une île.")
-
-            def succes(res):
-                self.ile_utilisateur = etat["ile"]
-                self.sauvegarder_donnees_locales()
-                self.toast("Île modifiée")
-                self.afficher_infos_perso()
-            self._envoyer_compte("/api/compte/ile", {"ile": etat["ile"]}, msg, succes)
-        L.add_widget(bouton("Enregistrer l'île", VERT, valider, h=54, font="18sp", neon=VERT))
-        L.add_widget(bouton("« Retour", ROUGE, self.afficher_infos_perso, h=48, neon=ROUGE))
-        self._fixer_hauteur()
+        self.page_modifier_ile()
 
     # ================================================================= effacer la progression locale
     def confirmer_effacement_local(self):
-        c = BoxLayout(orientation="vertical", padding=dp(12), spacing=dp(8))
-        c.add_widget(etiquette("Remettre à zéro tes points de rang, ton XP, tes statistiques, ton historique et tes records ?\n"
-                               "Si tu es connecté, la remise à zéro est aussi envoyée à ton compte lors de la prochaine "
-                               "synchronisation. Cette action est irréversible.", taille="14sp"))
-        p = self._popup("Effacer ma progression", c, (0.9, 0.62))
-
         def go():
-            p.dismiss()
             self.points_de_rang = 0
             self.xp = 0
             self.niveau_profil = 1
@@ -290,9 +188,11 @@ class FonctionsParametres:
             self.rangs_resync()
             self.sauvegarder_donnees_locales()
             self.toast("Progression effacée")
-        c.add_widget(bouton("Oui, tout effacer", ROUGE, go, neon=ROUGE))
-        c.add_widget(bouton("Annuler", PANEL2, p.dismiss))
-        p.open()
+            self.page_retour_ou_fermer()
+        self.page_confirmer("Effacer ma progression",
+                            "Remettre à zéro tes points de rang, ton XP, tes statistiques, ton historique et tes records ?\n"
+                            "Si tu es connecté, la remise à zéro est aussi envoyée à ton compte lors de la prochaine synchronisation. "
+                            "Cette action est irréversible.", "Oui, tout effacer", go, danger=True)
 
     # ================================================================= icônes ⚙ et IA bien visibles
     def habiller_icone_neon(self, btn, couleur=(0.0, 0.94, 1.0, 1.0), taille=46):
@@ -312,11 +212,3 @@ class FonctionsParametres:
             fond.pos, fond.size = i.pos, i.size
             ligne.rounded_rectangle = (i.x, i.y, i.width, i.height, dp(12))
         btn.bind(pos=maj, size=maj)
-
-    def creer_icone_ia(self, callback):
-        from locky_ui import trouver_image
-        _menu = trouver_image("icone_appli", "menu") or "icone_appli/menu.jpeg"
-        btn = Button(background_normal=_menu, background_down=_menu)
-        self.habiller_icone_neon(btn, couleur=(1.0, 0.17, 0.84, 1.0))
-        btn.bind(on_press=callback)
-        return btn

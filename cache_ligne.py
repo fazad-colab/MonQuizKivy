@@ -71,7 +71,7 @@ class FonctionsCacheLigne:
         if t is None and cle:
             t = self.cache_get(cle)[1]
         d = self._date_courte(t)
-        return "📴 Hors ligne : tu consultes ce qui a été enregistré%s. Tout se met à jour dès que tu te reconnectes." % ((" le " + d) if d else "")
+        return "Hors ligne : tu consultes ce qui a été enregistré%s. Tout se met à jour dès que tu te reconnectes." % ((" le " + d) if d else "")
 
     # ------------------------------------------------------------------ requête avec copie locale
     def api_cache(self, chemin, cle, ok, err=None, timeout=8):

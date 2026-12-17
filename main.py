@@ -3,10 +3,6 @@ import math
 import json
 import time
 import os
-import sys
-import webbrowser
-import traceback
-from kivy.utils import platform
 from android_math_webview import AndroidMathWebView, LETTRES
 from comptes_ui import FonctionsComptes
 from classes_ui import FonctionsClasses
@@ -15,24 +11,12 @@ from cache_ligne import FonctionsCacheLigne
 from duel_ui import FonctionsDuels
 from defis_classes import generer_activite_classe, generer_casse_tete_classe, nom_activite, nom_casse_tete
 from locky_ui import FonctionsLocky
-try:
-    from locky_ui import trouver_image
-except ImportError:                      # ancien locky_ui.py : version de secours équivalente
-    def trouver_image(dossier, nom):
-        base = os.path.dirname(os.path.abspath(__file__))
-        try:
-            for f in sorted(os.listdir(os.path.join(base, dossier))):
-                st, ext = os.path.splitext(f)
-                if st.lower() == nom.lower() and ext.lower() in (".jpeg", ".jpg", ".png", ".webp"):
-                    return os.path.join(base, dossier, f)
-        except Exception:
-            pass
-        return None
 from parametres_ui import FonctionsParametres
 from reglages_ui import FonctionsReglages
 from raccourci_ui import FonctionsRaccourci
 from rangs_ui import FonctionsRangs
 from pages_ui import FonctionsPages
+from multi_pages import FonctionsMultiPages
 from succes_ui import FonctionsSucces
 from boite_ui import FonctionsBoite
 from cours_ui import FonctionsCours
@@ -46,32 +30,23 @@ from rappels_ui import FonctionsRappels
 from graphes_ui import FonctionsGraphes
 from etude_ui import FonctionsEtude
 from scanner_ui import FonctionsScanner
-from latex_utils import latex_vers_texte, texte_vers_latex
-from modules_defis import generer_activite, generer_casse_tete, TYPES_CASSE_TETE
-from html import escape
-from kivy.uix.widget import Widget
-from kivy.uix.slider import Slider
+from latex_utils import texte_vers_latex
 from kivy.core.window import Window
-from kivy.uix.popup import Popup
 from kivy.uix.gridlayout import GridLayout
 from kivy.core.audio import SoundLoader
-from kivy.animation import Animation
 from kivy.uix.floatlayout import FloatLayout
-from kivy.uix.screenmanager import Screen
-from kivy.uix.image import Image
 from moteur_quiz import MoteurMathematique, PROGRESSION_OFFICIELLE
 from kivy.metrics import dp
 from kivy.app import App
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.label import Label
-from en_ligne import Button, SoundManager, FonctionsEnLigne, bouton as bouton_neon, etiquette, champ
+from en_ligne import Button, SoundManager, FonctionsEnLigne, bouton as bouton_neon
 from kivy.uix.scrollview import ScrollView
 from kivy.uix.progressbar import ProgressBar
 from kivy.uix.textinput import TextInput
 from kivy.clock import Clock
-from kivy.graphics import Color, RoundedRectangle, Rectangle, Ellipse, Line
+from kivy.graphics import Color, RoundedRectangle
 from kivy.network.urlrequest import UrlRequest
-from kivy.core.text import LabelBase
 
 FICHES_LATEX = {
     "6ème": [("Priorités", "Multiplications et divisions d'abord, puis additions et soustractions."),
@@ -100,186 +75,9 @@ FICHES_LATEX = {
 }
 
 
-def icone(nom):
-    """Chemin de icone_appli/<nom>.(jpeg|jpg|png), quelle que soit l'extension réellement présente."""
-    return trouver_image('icone_appli', nom) or 'icone_appli/%s.jpeg' % nom
-
-
-# ___CLASS DU MASCOTTE ___
-class DraggableMascot(FloatLayout):
-    def __init__(self, **kwargs):
-        super(DraggableMascot, self).__init__(**kwargs)
-        self.size_hint = (None, None)
-        self.size = (dp(90), dp(90))                   # petit : il ne cache plus rien
-        self.pos = (dp(60), dp(800))
-
-        with self.canvas.before:
-            Color(0.08, 0.18, 0.32, 0)
-            self.bg_rect = RoundedRectangle(size=self.size, pos=self.pos, radius=[8])
-
-        self.bind(pos=self._update_graphics, size=self._update_graphics)
-
-        self.avatar_img = Image(
-            source=trouver_image('badges', 'locky') or 'badges/locky.jpeg',
-            size_hint=(1, 1),
-            pos_hint={'x': 0, 'y': 0},
-            allow_stretch=True,
-            keep_ratio=True
-        )
-        self.add_widget(self.avatar_img)
-
-        # bulle de message AU-DESSUS de la tête (comme les familiers de Free Fire), petite et à la taille du texte
-        self.bulle_label = Label(
-            text="",
-            font_size='11sp',
-            color=(0.3, 1, 0.6, 1),
-            halign='center',
-            valign='middle',
-            bold=True,
-            size_hint=(None, None),
-            text_size=(dp(130), None),
-            opacity=0
-        )
-        with self.bulle_label.canvas.before:
-            Color(0.03, 0.02, 0.06, 0.94)
-            self._bulle_fond = RoundedRectangle(radius=[dp(8)])
-            Color(0, 0.94, 1, 0.7)
-            self._bulle_bord = Line(width=1, rounded_rectangle=(0, 0, 1, 1, dp(8)))
-        self.add_widget(self.bulle_label)
-        self.bulle_label.bind(text=self._placer_bulle, texture_size=self._placer_bulle)
-        self.bind(pos=self._placer_bulle, size=self._placer_bulle)
-
-        # Locky ne parle plus au hasard : il réagit aux événements (voir locky_ui.FonctionsLocky.locky_signal)
-        self._ev_tap = None
-        self.is_dragging = False
-
-    def _placer_bulle(self, *args):
-        b = self.bulle_label
-        b.opacity = 1 if (b.text or "").strip() else 0
-        b.size = (b.texture_size[0] + dp(16), b.texture_size[1] + dp(10))
-        x = max(0, min(Window.width - b.width, self.center_x - b.width / 2))
-        y = self.top + dp(4)                                   # au-dessus de la tête
-        if y + b.height > Window.height:                       # pas de place en haut : en dessous
-            y = self.y - b.height - dp(4)
-        b.pos = (x, y)
-        self._bulle_fond.pos, self._bulle_fond.size = b.pos, b.size
-        self._bulle_bord.rounded_rectangle = (b.x, b.y, b.width, b.height, dp(8))
-
-    def _update_graphics(self, instance, value):
-        self.bg_rect.pos = self.pos
-        self.bg_rect.size = self.size
-
-    def on_touch_down(self, touch):
-        if self.collide_point(*touch.pos):
-            if touch.is_double_tap:
-                if self._ev_tap is not None:
-                    self._ev_tap.cancel()
-                    self._ev_tap = None
-                self.declencher_excitation()
-                return True
-            self.is_dragging = False
-            self.start_touch_pos = touch.pos
-            self.touch_offset_x = touch.pos[0] - self.x
-            self.touch_offset_y = touch.pos[1] - self.y
-            return True
-        return super().on_touch_down(touch)
-
-    def on_touch_move(self, touch):
-        if self.collide_point(*touch.pos) or getattr(self, 'is_dragging', False):
-            if hasattr(self, 'start_touch_pos'):
-                distance = ((touch.pos[0] - self.start_touch_pos[0])**2 + (touch.pos[1] - self.start_touch_pos[1])**2)**0.5
-                if distance > dp(10):
-                    self.is_dragging = True
-
-            if getattr(self, 'is_dragging', False):
-                self.x = touch.pos[0] - self.touch_offset_x
-                self.y = touch.pos[1] - self.touch_offset_y
-                return True
-        return super().on_touch_move(touch)
-
-    def on_touch_up(self, touch):
-        if self.collide_point(*touch.pos) or getattr(self, 'is_dragging', False):
-            deplace = getattr(self, 'is_dragging', False)
-            self.is_dragging = False
-            if not deplace and not touch.is_double_tap and self.collide_point(*touch.pos):
-                # 1 seul appui : menu de Locky (après un court délai pour laisser passer un éventuel double appui)
-                self._ev_tap = Clock.schedule_once(self._tap_simple, 0.3)
-            return True
-        return super().on_touch_up(touch)
-
-    def _tap_simple(self, dt):
-        self._ev_tap = None
-        app = App.get_running_app()
-        if hasattr(app, 'locky_tap'):
-            app.locky_tap()
-
-    def dire(self, texte):
-        self.bulle_label.text = texte
-
-    def creer_paillette(self, dt):
-        pos_globale_x, pos_globale_y = self.to_window(self.center_x, self.center_y)
-
-        particule = FloatLayout(
-            size_hint=(None, None),
-            size=(dp(14), dp(14)),
-            pos=(self.x + self.width / 2 + random.randint(int(dp(-15)), int(dp(15))),
-                 self.y + self.height / 2 + random.randint(int(dp(-15)), int(dp(15))))
-        )
-        with particule.canvas:
-            Color(0.4, 0.8, 1, 0.9)
-            Ellipse(size=(dp(14), dp(14)), pos=(0, 0))
-
-        Window.add_widget(particule)
-
-        anim_flamme = Animation(
-            size=(dp(4), dp(4)),
-            y=particule.y + random.randint(int(dp(10)), int(dp(35))),
-            x=particule.x + random.randint(int(dp(-10)), int(dp(10))),
-            opacity=0,
-            duration=0.35,
-            t='out_quad'
-        )
-        anim_flamme.bind(on_complete=lambda *args: Window.remove_widget(particule) if particule.parent else None)
-        anim_flamme.start(particule)
-
-    def declencher_excitation(self):
-        self.size_hint = (None, None)
-        anim = Animation(duration=0)
-        for _ in range(4):
-            rand_x = random.randint(int(dp(10)), int(Window.width - self.width - dp(10)))
-            rand_y = random.randint(int(Window.height * 0.05), int(Window.height - self.height - dp(50)))
-            anim += Animation(x=rand_x, y=rand_y, duration=0.12, t='out_quad')
-
-        for i in range(8):
-            Clock.schedule_once(self.creer_paillette, i * 0.08)
-
-        messages_excites = [
-            "Waaah ! ",
-            "Magie ! ",
-            "Bougeotte ! ",
-            "Génie ! "
-        ]
-        self.bulle_label.text = random.choice(messages_excites)
-
-        anim.start(self)
-
-    def changer_message_aleatoire(self, dt):
-        messages = [
-            "Prêt pour le défi ?",
-            "Force à toi ! ",
-            "La mathématique est un jeu !",
-            "Montre ton génie !",
-            "Encore un effort !",
-            "Attention aux pièges !"
-        ]
-        self.bulle_label.text = random.choice(messages)
-
-    def declencher_acrobatie(self, dt):
-        anim = Animation(y=self.y + dp(30), duration=0.25) + Animation(y=self.y, duration=0.25)
-        anim.start(self)
 
 # ___CLASS PRINCIPAL ___
-class FixedDynamicQuizApp(FonctionsClasses, FonctionsRecuperation, FonctionsCacheLigne, FonctionsDuels, FonctionsSucces, FonctionsBoite, FonctionsCours, FonctionsProgramme, FonctionsScanner, FonctionsEtude, FonctionsGraphes, FonctionsRappels, FonctionsPrimaire, FonctionsAtelier, FonctionsLabo3D, FonctionsComptePages, FonctionsPages, FonctionsRangs, FonctionsReglages, FonctionsRaccourci, FonctionsParametres, FonctionsLocky, FonctionsComptes, FonctionsEnLigne, App):
+class FixedDynamicQuizApp(FonctionsMultiPages, FonctionsClasses, FonctionsRecuperation, FonctionsCacheLigne, FonctionsDuels, FonctionsSucces, FonctionsBoite, FonctionsCours, FonctionsProgramme, FonctionsScanner, FonctionsEtude, FonctionsGraphes, FonctionsRappels, FonctionsPrimaire, FonctionsAtelier, FonctionsLabo3D, FonctionsComptePages, FonctionsPages, FonctionsRangs, FonctionsReglages, FonctionsRaccourci, FonctionsParametres, FonctionsLocky, FonctionsComptes, FonctionsEnLigne, App):
     def build(self):
 
         if Window:
@@ -409,17 +207,6 @@ class FixedDynamicQuizApp(FonctionsClasses, FonctionsRecuperation, FonctionsCach
 
         #--- ROOT LAYOUT GLOBAL (superposer Locky) ---
         self.root_layout = FloatLayout()
-        # ---INITIALISATION DES NUAGES ALÉATOIRES --
-        self.clouds = []
-        for _ in range(30):
-            self.clouds.append({
-                'x': random.randint(-300, Window.width),
-                'y_offset': random.randint(50, 350),
-                'width': random.randint(80, 180),
-                'height': random.randint(30, 65),
-                'speed': random.randint(25, 60)
-            })
-
         # ===CONSTRUCTION DE L'INTERFACE ===
         if not hasattr(self, 'temps'):
             self.temps = 0
@@ -434,19 +221,8 @@ class FixedDynamicQuizApp(FonctionsClasses, FonctionsRecuperation, FonctionsCach
                 radius=[dp(15)]
             )
 
-            Color(0.0, 0.9, 1.0, 0.055)
-            self.cloud_rects = []
-            for cloud in self.clouds:
-                rect = RoundedRectangle(
-                    pos=(cloud['x'], self.main_layout.y + cloud['y_offset']),
-                    size=(cloud['width'], cloud['height']),
-                    radius=[cloud['height'] / 2]
-                )
-                self.cloud_rects.append((rect, cloud))
 
         self.main_layout.bind(size=self._update_rect, pos=self._update_rect)
-
-        Clock.schedule_interval(self._animer_fond_principal, 1/30)
 
         # 1. Zone d'en-tête
         self.info_layout = BoxLayout(orientation='horizontal', size_hint=(1, None), height=dp(50), spacing=dp(2))
@@ -454,8 +230,8 @@ class FixedDynamicQuizApp(FonctionsClasses, FonctionsRecuperation, FonctionsCach
         self.info_label.bind(size=self._update_text_size)
         self.chrono_label = Label(text="", font_size='22sp', bold=True, color=(1, 0.35, 0.35, 1), halign='right', valign='middle')
         self.btn_parametres = Button(
-            background_normal=icone('parametre'),
-            background_down=icone('parametre'),
+            background_normal='icone_appli/parametre.png',
+            background_down='icone_appli/parametre.png',
             size_hint=(None, None),
             size=(dp(50), dp(50)),
             pos_hint={'top': 0.86, 'right': 0.96}
@@ -491,108 +267,20 @@ class FixedDynamicQuizApp(FonctionsClasses, FonctionsRecuperation, FonctionsCach
 
         self.root_layout.add_widget(self.main_layout)
 
-        self.mascotte = DraggableMascot()
-        self.root_layout.add_widget(self.mascotte)
         self.charger_donnees_locales()
-        self.locky_init()          # Locky au premier plan (surcouche Android) + menu + calculatrice
+        self.locky_init()          # Locky : un seul, celui de la page (WebView, toujours au premier plan)
         self.raccourci_init()      # petite icône flamboyante d'accès rapide à la calculatrice (bord gauche)
 
         Clock.schedule_interval(self.tenter_synchronisation_file_attente, 15.0)
         self.init_en_ligne()          # réseau, sons, copie d'ID, salles, joueurs
         self.reglages_appliquer()     # Paramètres généraux : bouton ID, alerte réseau
-        self.afficher_ecran_demarrage()
+        Clock.schedule_once(lambda dt: self.demarrer_application(), 0)
 
         return self.root_layout
-
-    def _animer_fond_principal(self, dt):
-        if not self.reglage("fond_anime"):             # Paramètres généraux : fond fixe = batterie économisée
-            if not getattr(self, '_fond_fige', False):
-                self._fond_fige = True
-                for rect, _c in getattr(self, 'cloud_rects', []):
-                    rect.size = (0, 0)
-            return
-        if getattr(self, '_fond_fige', False):
-            self._fond_fige = False
-            for rect, cloud in getattr(self, 'cloud_rects', []):
-                rect.size = (cloud['width'], cloud['height'])
-        if hasattr(self, 'cloud_rects'):
-            for rect, cloud in self.cloud_rects:
-                cloud['x'] += cloud['speed'] * dt
-                if cloud['x'] > Window.width + 50:
-                    cloud['x'] = random.randint(-350, -100)
-                    cloud['y_offset'] = random.randint(30, int(self.main_layout.height * 0.7))
-                    cloud['speed'] = random.randint(25, 60)
-                    cloud['width'] = random.randint(80, 180)
-                    cloud['height'] = random.randint(30, 65)
-                    rect.size = (cloud['width'], cloud['height'])
-                    rect.radius = [cloud['height'] / 2]
-                rect.pos = (cloud['x'], self.main_layout.y + cloud['y_offset'])
-
-        if hasattr(self, 'root_layout') and self.root_layout:
-            self.root_layout.canvas.ask_update()
 
     def _update_rect(self, instance, value):
         self.rect.pos = instance.pos
         self.rect.size = instance.size
-
-    def _math_safe_text(self, text):
-        return str(text).strip()
-
-    def build_katex_page(self, enonce, opts=None, correct=None, exp=None):
-        enonce_html = escape(self._math_safe_text(enonce)).replace('\n', '<br>')
-        return f"""<!doctype html>
-<html lang="fr">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
-<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
-<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
-        onload="renderMathInElement(document.body, {{delimiters: [{{left: '$$', right: '$$', display: true}}, {{left: '$', right: '$', display: false}}], throwOnError: false}});"></script>
-<style>
-body {{ margin: 0; padding: 12px; font-family: sans-serif; font-size: 19px; line-height: 1.6;
-       background: #0f172a; color: #f8fafc; }}
-</style>
-</head>
-<body>{enonce_html}</body>
-</html>"""
-
-    def afficher_question_math_web(self, enonce, opts, correct, exp):
-        html_content = self.build_katex_page(enonce, opts, correct, exp)
-        return AndroidMathWebView(
-            html_content,
-            size_hint=(1, None),
-        )
-
-    def afficher_ecran_demarrage(self):
-        """Plus d'intro : l'image de démarrage (presplash) est affichée par Android, puis on entre directement dans le menu."""
-        self.nettoyer_boutons_bas()
-        self.info_layout.opacity = 0
-        self.scroll_texte.opacity = 0
-        self.scroll_interaction.opacity = 0
-
-        if not hasattr(self, 'mascotte') or self.mascotte is None:
-            self.mascotte = DraggableMascot(pos=(dp(20), dp(150)))
-        if self.mascotte.parent:
-            self.mascotte.parent.remove_widget(self.mascotte)
-
-        ecran_intro = FloatLayout()                    # fond noir, retiré tout de suite par aller_au_menu_principal
-        with ecran_intro.canvas.before:
-            Color(0, 0, 0, 1)
-            self.rect_splash = Rectangle(size=ecran_intro.size, pos=ecran_intro.pos)
-        ecran_intro.bind(size=lambda inst, val: setattr(self.rect_splash, 'size', val))
-        ecran_intro.bind(pos=lambda inst, val: setattr(self.rect_splash, 'pos', val))
-        self.main_layout.add_widget(ecran_intro)
-        # on attend que la couche des pages (WebView) soit prête, sinon le menu Kivy de secours s'afficherait
-        debut = time.time()
-
-        def entrer_quand_pret(dt):
-            ov = getattr(self, 'locky_overlay', None)
-            pret = ov is not None and (not ov.disponible or ov.pret)
-            if pret or time.time() - debut > 10:
-                self.aller_au_menu_principal(ecran_intro)
-                return False
-        Clock.schedule_interval(entrer_quand_pret, 0.1)
 
     def initialiser_lecteur_musique(self):
         if hasattr(self, 'lecteur_actif') and self.lecteur_actif:
@@ -644,25 +332,12 @@ body {{ margin: 0; padding: 12px; font-family: sans-serif; font-size: 19px; line
             if hasattr(self, 'playlist') and self.playlist and getattr(self, 'musique_active', True):
                 self.jouer_musique_suivante()
 
-    def aller_au_menu_principal(self, ecran_intro):
-        if ecran_intro in self.main_layout.children:
-            self.main_layout.remove_widget(ecran_intro)
-
-        if self.mascotte.parent:
-            self.mascotte.parent.remove_widget(self.mascotte)
-
-        if self.mascotte not in self.root_layout.children:
-            self.root_layout.add_widget(self.mascotte)
-
+    def demarrer_application(self):
+        """Démarrage direct (plus d'intro) : on affiche tout de suite le menu, ou la création de compte."""
+        self.nettoyer_boutons_bas()
         self.initialiser_lecteur_musique()
-        anim = Animation(opacity=1, duration=0.5)
-        anim.start(self.info_layout)
-        anim.start(self.scroll_texte)
-        anim.start(self.scroll_interaction)
-
         if self.btn_parametres not in self.info_layout.children:
             self.info_layout.add_widget(self.btn_parametres)
-
         self.charger_donnees_locales()
         self.audio_appliquer_sauvegarde()       # volume / musique choisis dans Réglages audio
         self.locky_enregistrer_connexion()      # +1 point de connexion / jour ; 7 points = +1 niveau de Locky
@@ -670,212 +345,6 @@ body {{ margin: 0; padding: 12px; font-family: sans-serif; font-size: 19px; line
             self.demander_nom_utilisateur()     # créer / récupérer un compte (ou continuer hors-ligne)
         else:
             self.afficher_menu_principal_modes()
-
-    def ouvrir_menu_parametres_legacy(self, instance):
-        """Ancien menu Kivy (secours). Le menu par catégories est FonctionsParametres.ouvrir_menu_parametres."""
-        self.locky_signal("parametres")
-        if hasattr(self, 'layout_parametres') and self.layout_parametres in self.root_layout.children:
-            self.root_layout.remove_widget(self.layout_parametres)
-
-        self.layout_parametres = FloatLayout()
-
-        with self.layout_parametres.canvas.before:
-            Color(0, 0, 0, 0.95)
-            self.rect_fond = Rectangle(size=(Window.width, Window.height), pos=(0, 0))
-
-        lbl_titre = Label(
-            text="PARAMÈTRES DE L'APPLICATION",
-            font_size='22sp',
-            bold=True,
-            size_hint=(1, None),
-            height=dp(50),
-            pos_hint={'center_x': 0.5, 'top': 0.95}
-        )
-        self.layout_parametres.add_widget(lbl_titre)
-
-        scroll_param = ScrollView(
-            size_hint=(0.9, 0.8),
-            pos_hint={'center_x': 0.5, 'top': 0.85},
-            do_scroll_x=False
-        )
-
-        box_boutons = BoxLayout(
-            orientation='vertical',
-            spacing=dp(12),
-            padding=[dp(10), dp(10)],
-            size_hint_y=None
-        )
-        box_boutons.bind(minimum_height=box_boutons.setter('height'))
-
-        h_btn = dp(55)
-
-        options = [
-            ("Modifier mes informations personnelles", self.afficher_formulaire_modification_infos, "rouge"),
-            ("Consulter mes données enregistrées", self.afficher_donnees_utilisateur, "rouge"),
-            ("Réglages Audio", self.ouvrir_menu_reglage, "rouge"),
-            ("Copier mon identifiant", lambda x: self.copier_identifiant(), "rouge"),
-            ("Mon compte (connexion / déconnexion)", lambda x: (self.fermer_menu_parametres(x), self.afficher_mon_compte()), "rouge"),
-            ("Sons d'interaction : activer / couper", lambda x: self.basculer_sons(), "rouge"),
-            ("Serveur (Internet ou Wi-Fi de la classe)", lambda x: (self.fermer_menu_parametres(x), self.afficher_reglage_serveur()), "rouge"),
-            ("Supprimer mes données en ligne", lambda x: (self.fermer_menu_parametres(x), self.supprimer_mes_donnees_en_ligne()), "rouge"),
-            ("Rester connecté au Développeur", lambda x: webbrowser.open("https://chat.whatsapp.com/FlcaUC6BTroDBzZ3ZujlVx"), "rouge"),
-            ("Comment fonctionne l'appli", lambda x: self.afficher_popup_aide(), "rouge"),
-            ("À propos & Version ", self.afficher_a_propos, "rouge"),
-            ("Fermer les Paramètres", self.fermer_menu_parametres, "jaune")
-        ]
-
-        for texte, callback, couleur_type in options:
-            btn = Button(
-                text=texte,
-                font_size='17sp',
-                text_size=(Window.width * 0.75, None),
-                halign='center',
-                valign='middle',
-                size_hint=(1, None),
-                height=h_btn,
-                background_color=(0, 0, 0, 0)
-            )
-            if callback:
-                if "lambda" in str(callback) or callback == self.fermer_menu_parametres or callback == self.ouvrir_menu_reglage or callback == self.afficher_a_propos or callback == self.afficher_donnees_utilisateur:
-                    btn.bind(on_release=callback)
-                else:
-                    btn.bind(on_press=callback)
-
-            with btn.canvas.before:
-                if couleur_type == "rouge":
-                    Color(0.75, 0.2, 0.2, 0.9)
-                    btn.ombre = RoundedRectangle(pos=(btn.x + dp(3), btn.y - dp(3)), size=btn.size, radius=[dp(20)])
-                    Color(0.831, 0.682, 0.216, 1)
-                    btn.fond = RoundedRectangle(pos=btn.pos, size=btn.size, radius=[dp(20)])
-                else:
-                    Color(0.831, 0.682, 0.216, 0.9)
-                    btn.ombre = RoundedRectangle(pos=(btn.x + dp(3), btn.y - dp(3)), size=btn.size, radius=[dp(20)])
-                    Color(0.75, 0.2, 0.2, 1)
-                    btn.fond = RoundedRectangle(pos=btn.pos, size=btn.size, radius=[dp(20)])
-
-                btn.bind(pos=lambda inst, val: setattr(inst.fond, 'pos', val) or setattr(inst.ombre, 'pos', (val[0] + dp(3), val[1] - dp(3))))
-                btn.bind(size=lambda inst, val: setattr(inst.fond, 'size', val) or setattr(inst.ombre, 'size', val))
-
-            box_boutons.add_widget(btn)
-
-        scroll_param.add_widget(box_boutons)
-        self.layout_parametres.add_widget(scroll_param)
-
-        self.root_layout.add_widget(self.layout_parametres)
-
-    def ouvrir_menu_reglage(self, instance):
-        self.layout_parametres.clear_widgets()
-
-        lbl_titre = Label(
-            text="RÉGLAGES",
-            font_size='22sp',
-            bold=True,
-            size_hint=(1, None),
-            height=dp(50),
-            pos_hint={'center_x': 0.5, 'top': 0.9}
-        )
-        self.layout_parametres.add_widget(lbl_titre)
-
-        box_contenu = BoxLayout(
-            orientation='vertical',
-            spacing=dp(25),
-            padding=dp(20),
-            size_hint=(0.85, None),
-            height=dp(250),
-            pos_hint={'center_x': 0.5, 'center_y': 0.55}
-        )
-
-        box_musique = BoxLayout(
-            orientation='horizontal',
-            size_hint_y=None,
-            height=dp(50)
-        )
-
-        lbl_musique = Label(
-            text="Musique de fond",
-            font_size='18sp',
-            halign='left',
-            valign='middle',
-            size_hint_x=0.75
-        )
-        lbl_musique.bind(size=lambda s, v: setattr(s, 'text_size', (v[0], None)))
-
-        img_source = icone('song_active') if getattr(self, 'musique_active', True) else icone('song_desactive')
-        self.btn_switch_musique = Image(
-            source=img_source,
-            size_hint_x=0.25,
-            allow_stretch=True
-        )
-        self.btn_switch_musique.bind(
-            on_touch_down=lambda inst, touch: self.basculer_musique(inst) if inst.collide_point(*touch.pos) else None
-        )
-
-        box_musique.add_widget(lbl_musique)
-        box_musique.add_widget(self.btn_switch_musique)
-        box_contenu.add_widget(box_musique)
-
-        box_volume = BoxLayout(
-            orientation='horizontal',
-            size_hint_y=None,
-            height=dp(50)
-        )
-
-        lbl_volume = Label(
-            text="Volume",
-            font_size='18sp',
-            halign='left',
-            valign='middle',
-            size_hint_x=0.35
-        )
-        lbl_volume.bind(size=lambda s, v: setattr(s, 'text_size', (v[0], None)))
-
-        slider_volume = Slider(
-            min=0,
-            max=1,
-            value=getattr(self, 'volume_musique', 0.5),
-            size_hint_x=0.65
-        )
-        slider_volume.bind(value=self.changer_volume)
-
-        box_volume.add_widget(lbl_volume)
-        box_volume.add_widget(slider_volume)
-        box_contenu.add_widget(box_volume)
-
-        self.layout_parametres.add_widget(box_contenu)
-
-        btn_retour_param = Button(
-            text="« Retour",
-            font_size='18sp',
-            text_size=(0.8 * Window.width - dp(20), None),
-            halign='center',
-            valign='middle',
-            size_hint=(0.8, None),
-            height=dp(50),
-            pos_hint={'center_x': 0.5, 'top': 0.25},
-            background_color=(0, 0, 0, 0)
-        )
-        btn_retour_param.bind(on_press=self.ouvrir_menu_parametres)
-        with btn_retour_param.canvas.before:
-            Color(0.831, 0.682, 0.216, 0.9)
-            btn_retour_param.ombre = RoundedRectangle(pos=(btn_retour_param.x + dp(3), btn_retour_param.y - dp(3)), size=btn_retour_param.size, radius=[dp(20)])
-            Color(0.75, 0.2, 0.2, 1)
-            btn_retour_param.fond = RoundedRectangle(pos=btn_retour_param.pos, size=btn_retour_param.size, radius=[dp(20)])
-            btn_retour_param.bind(pos=lambda inst, val: setattr(inst.fond, 'pos', val) or setattr(inst.ombre, 'pos', (val[0] + dp(3), val[1] - dp(3))))
-            btn_retour_param.bind(size=lambda inst, val: setattr(inst.fond, 'size', val) or setattr(inst.ombre, 'size', val))
-        self.layout_parametres.add_widget(btn_retour_param)
-
-    def basculer_musique(self, instance):
-        self.musique_active = not getattr(self, 'musique_active', True)
-        if self.musique_active:
-            instance.source = icone('song_active')
-            if hasattr(self, 'sound') and self.sound:
-                self.sound.play()
-            else:
-                self.jouer_musique_suivante()
-        else:
-            instance.source = icone('song_desactive')
-            if hasattr(self, 'sound') and self.sound:
-                self.sound.stop()
 
     def changer_volume(self, instance, valeur):
         self.volume_musique = valeur
@@ -895,7 +364,7 @@ body {{ margin: 0; padding: 12px; font-family: sans-serif; font-size: 19px; line
             "  - [i]Paramètres :[/i] Permet de configurer l'application, de rejoindre la communauté du développeur et de consulter ce guide.\n\n"
             "-[i]Mode IA :[/i] Permet d'avoir une plus vaste et divers question plus avancé cellons votre classe.\n\n"
             "[b]Guide d'utilisation des Paramètres :[/b]\n\n"
-            "- [i]Paramètres généraux :[/i] Des interrupteurs pour activer ou désactiver les fonctions : Maths du primaire en permanence (activé par défaut), cartes de l'accueil (Défis & suivi, Scanner, Étude de fonctions, Graphes, Atelier, Labo 3D, Calculatrice, Avis), messages de Locky, raccourci calculatrice, animation du fond, bouton « ID copier », alerte réseau et rappels. « Remettre par défaut » réinitialise tout, sauf les rappels. Les changements sont immédiats.\n\n"
+            "- [i]Paramètres généraux :[/i] Des interrupteurs pour activer ou désactiver les fonctions : Maths du primaire en permanence (activé par défaut), cartes de l'accueil (Défis & suivi, Scanner, Étude de fonctions, Graphes, Atelier, Labo 3D, Calculatrice, Avis), messages de Locky, raccourci calculatrice, animation du fond, vidéo d'introduction, bouton « ID copier », alerte réseau et rappels. « Remettre par défaut » réinitialise tout, sauf les rappels. Les changements sont immédiats.\n\n"
             "- [i]Réglages audio :[/i] Musique, volumes et sons.\n\n"
             "- [i]Serveur & Internet :[/i] Choisir le serveur (Internet ou Wi-Fi de la classe) et ouvrir les réglages du téléphone pour activer Internet.\n\n"
             "- [i]Mon compte :[/i] Modifier tes informations (nom, classe, âge, sexe, île, e-mail, mot de passe), consulter tes données, copier ton identifiant, supprimer tes données en ligne ou effacer la progression de ce téléphone.\n\n"
@@ -965,311 +434,15 @@ body {{ margin: 0; padding: 12px; font-family: sans-serif; font-size: 19px; line
             " - [i]Démonstrations Algébriques :[/i] En cas d'erreur, une correction détaillée et rigoureuse vous est fournie pour comprendre immédiatement le raisonnement.\n\n"
             "[b]Astuce :[/b] Utilisez le bouton d'avis au développeur pour laisser vos remarques et votre numéro WhatsApp afin d'échanger directement !"
         )
-        if self.page_aide(texte_explicatif):
-            return
+        self.page_aide(texte_explicatif)
 
-        contenu = BoxLayout(orientation='vertical', padding=dp(20), spacing=dp(15))
-
-        with contenu.canvas.before:
-            Color(0.08, 0.12, 0.18, 1)
-            contenu.fond_rect = RoundedRectangle(pos=contenu.pos, size=contenu.size, radius=[dp(25)])
-        contenu.bind(pos=lambda inst, val: setattr(inst.fond_rect, 'pos', val),
-                     size=lambda inst, val: setattr(inst.fond_rect, 'size', val))
-
-        scroll = ScrollView(size_hint=(1, 0.8), do_scroll_x=False)
-        label = Label(
-            text=texte_explicatif,
-            markup=True,
-            size_hint_y=None,
-            halign='left',
-            valign='top',
-            color=(0.95, 0.95, 0.95, 1),
-            font_size='15sp'
-        )
-
-        label.bind(width=lambda s, w: setattr(s, 'text_size', (w - dp(20), None)))
-        label.bind(texture_size=lambda s, t: setattr(s, 'height', t[1]))
-        scroll.add_widget(label)
-
-        btn_fermer = Button(
-            text="J'ai compris ",
-            font_size='18sp',
-            bold=True,
-            halign='center',
-            valign='middle',
-            size_hint=(1, 0.12),
-            background_color=(0, 0, 0, 0),
-            color=(1, 1, 1, 1)
-        )
-
-        with btn_fermer.canvas.before:
-            Color(0, 0, 0, 0.4)
-            btn_fermer.ombre = RoundedRectangle(pos=(btn_fermer.x + dp(3), btn_fermer.y - dp(3)), size=btn_fermer.size, radius=[dp(22)])
-            Color(0.14, 0.09, 0.32, 1)
-            btn_fermer.fond = RoundedRectangle(pos=btn_fermer.pos, size=btn_fermer.size, radius=[dp(22)])
-
-        btn_fermer.bind(pos=lambda inst, val: setattr(inst.fond, 'pos', val) or setattr(inst.ombre, 'pos', (val[0] + dp(3), val[1] - dp(3))))
-        btn_fermer.bind(size=lambda inst, val: setattr(inst.fond, 'size', val) or setattr(inst.ombre, 'size', val))
-
-        contenu.add_widget(scroll)
-        contenu.add_widget(btn_fermer)
-
-        popup_aide = Popup(
-            title="",
-            separator_height=0,
-            content=contenu,
-            size_hint=(0.92, 0.85),
-            auto_dismiss=True
-        )
-
-        AndroidMathWebView.masquer_tous()
-        popup_aide.bind(on_dismiss=lambda *a: AndroidMathWebView.afficher_tous())
-        btn_fermer.bind(on_release=popup_aide.dismiss)
-        popup_aide.open()
 
     def afficher_donnees_utilisateur(self, instance):
-        if self.page_donnees():
-            return
-        self.layout_parametres.clear_widgets()
-        with self.layout_parametres.canvas.before:
-            Color(0, 0, 0, 0.95)
-            Rectangle(size=(Window.width, Window.height), pos=(0, 0))
-
-        lbl_titre = Label(
-            text="DONNÉES ENREGISTRÉES",
-            font_size='22sp',
-            text_size=(1 * Window.width - dp(20), None),
-            halign='center',
-            valign='middle',
-            bold=True,
-            size_hint=(1, None),
-            height=dp(50),
-            pos_hint={'center_x': 0.5, 'top': 0.85}
-        )
-        self.layout_parametres.add_widget(lbl_titre)
-        recap_texte = (
-            f"Nom : {self.nom_utilisateur}\n"
-            f"Identifiant : {self.identifiant_joueur}\n"
-            f"Niveau : {self.niveau_utilisateur}\n"
-            f"Classe : {self.classe_utilisateur}\n"
-            f"Âge : {self.age_utilisateur}\n"
-            f"Sexe : {self.sexe_utilisateur}"
-        )
-
-        lbl_data = Label(
-            text=recap_texte,
-            font_size='18sp',
-            text_size=(0.8 * Window.width - dp(20), None),
-            halign='center',
-            valign='middle',
-            size_hint=(0.8, 0.4),
-            pos_hint={'center_x': 0.5, 'center_y': 0.55}
-        )
-        self.layout_parametres.add_widget(lbl_data)
-        btn_copie_id = bouton_neon("Copier mon identifiant", cb=self.copier_identifiant, h=50)
-        btn_copie_id.size_hint = (0.8, None)
-        btn_copie_id.pos_hint = {'center_x': 0.5, 'top': 0.36}
-        self.layout_parametres.add_widget(btn_copie_id)
-
-        btn_retour_param = Button(
-            text="« Retour",
-            font_size='18sp',
-            text_size=(0.8 * Window.width - dp(20), None),
-            halign='center',
-            valign='middle',
-            size_hint=(0.8, None),
-            height=dp(50),
-            pos_hint={'center_x': 0.5, 'top': 0.25},
-            background_color=(0, 0, 0, 0)
-        )
-        btn_retour_param.bind(on_press=self.ouvrir_menu_parametres)
-        with btn_retour_param.canvas.before:
-            Color(0.831, 0.682, 0.216, 0.9)
-            btn_retour_param.ombre = RoundedRectangle(pos=(btn_retour_param.x + dp(3), btn_retour_param.y - dp(3)), size=btn_retour_param.size, radius=[dp(20)])
-            Color(0.75, 0.2, 0.2, 1)
-            btn_retour_param.fond = RoundedRectangle(pos=btn_retour_param.pos, size=btn_retour_param.size, radius=[dp(20)])
-            btn_retour_param.bind(pos=lambda inst, val: setattr(inst.fond, 'pos', val) or setattr(inst.ombre, 'pos', (val[0] + dp(3), val[1] - dp(3))))
-            btn_retour_param.bind(size=lambda inst, val: setattr(inst.fond, 'size', val) or setattr(inst.ombre, 'size', val))
-        self.layout_parametres.add_widget(btn_retour_param)
-
-    def afficher_a_propos(self, instance):
-        self.layout_parametres.clear_widgets()
-
-        lbl_info = Label(
-            text="Math Quiz Comores\nVersion des BETA TESTEUR pour aider a ameliore laplication grace a leurs avis avant la publication officielle\nDéveloppé par Fazad Nassur\nTous droits réservés.",
-            font_size='20sp',
-            text_size=(0.8 * Window.width - dp(20), None),
-            halign='center',
-            valign='middle',
-            size_hint=(0.8, None),
-            height=dp(150),
-            pos_hint={'center_x': 0.5, 'center_y': 0.6}
-        )
-        self.layout_parametres.add_widget(lbl_info)
-
-        btn_retour_param = Button(
-            text="Retour",
-            font_size='18sp',
-            text_size=(0.8 * Window.width - dp(20), None),
-            halign='center',
-            valign='middle',
-            size_hint=(0.8, None),
-            height=dp(50),
-            pos_hint={'center_x': 0.5, 'top': 0.25},
-            background_color=(0, 0, 0, 0)
-        )
-        btn_retour_param.bind(on_press=self.ouvrir_menu_parametres)
-        with btn_retour_param.canvas.before:
-            Color(0.831, 0.682, 0.216, 0.9)
-            btn_retour_param.ombre = RoundedRectangle(pos=(btn_retour_param.x + dp(3), btn_retour_param.y - dp(3)), size=btn_retour_param.size, radius=[dp(20)])
-            Color(0.75, 0.2, 0.2, 1)
-            btn_retour_param.fond = RoundedRectangle(pos=btn_retour_param.pos, size=btn_retour_param.size, radius=[dp(20)])
-            btn_retour_param.bind(pos=lambda inst, val: setattr(inst.fond, 'pos', val) or setattr(inst.ombre, 'pos', (val[0] + dp(3), val[1] - dp(3))))
-            btn_retour_param.bind(size=lambda inst, val: setattr(inst.fond, 'size', val) or setattr(inst.ombre, 'size', val))
-        self.layout_parametres.add_widget(btn_retour_param)
+        self.page_donnees()
 
     def afficher_formulaire_modification_infos(self, instance):
         self.fermer_menu_parametres(None)
-        if self.page_modifier_infos():
-            return
-        self.interaction_layout.clear_widgets()
-        self.scroll_texte.size_hint_y = 0.15
-        self.scroll_interaction.size_hint_y = 0.85
-
-        self.info_label.text = "Modifier vos informations"
-        self.question_label.text = "Saisissez vos nouvelles informations ci-dessous :"
-
-        self.liste_niveaux_valides = ["CP", "CE1", "CE2", "CM1", "CM2", "1ère année", "2ème année", "3ème année", "6ème", "5ème", "4ème", "3ème", "2nde", "1ère", "Terminale"]
-        self.liste_classes_valides = ["Primaire", "MPC", "Collège", "Lycée"]
-
-        self.input_nom = TextInput(text=str(getattr(self, 'nom_utilisateur', '')), hint_text="Nom d'utilisateur", size_hint_y=None, height=dp(50), background_color=(0.14, 0.09, 0.32, 1), multiline=False)
-
-        self.input_niveau = TextInput(text=str(getattr(self, 'niveau_utilisateur', '')), hint_text="Classe(ex: 1ère année)", size_hint_y=None, height=dp(50), background_color=(0.14, 0.09, 0.32, 1), multiline=False)
-        self.suggestions_niveau_layout = BoxLayout(orientation='horizontal', size_hint_y=None, height=dp(50))
-
-        self.input_classe = TextInput(text=str(getattr(self, 'classe_utilisateur', '')), hint_text="Niveau(ex: MPC)", size_hint_y=None, background_color=(0.14, 0.09, 0.32, 1), height=dp(50), multiline=False)
-        self.suggestions_classe_layout = BoxLayout(orientation='horizontal', size_hint_y=None, height=dp(50))
-
-        self.input_age = TextInput(text=str(getattr(self, 'age_utilisateur', '')), hint_text="Âge", size_hint_y=None, background_color=(0.14, 0.09, 0.32, 1), height=dp(50), multiline=False)
-        self.input_sexe = TextInput(text=str(getattr(self, 'sexe_utilisateur', '')), hint_text="Sexe", size_hint_y=None, background_color=(0.14, 0.09, 0.32, 1), height=dp(50), multiline=False)
-
-        btn_sauvegarder = Button(text="Enregistrer les modifications", font_size='18sp', text_size=(1 * Window.width - dp(20), None), halign='center', valign='middle', bold=True, size_hint_y=None, height=dp(50), background_color=(0, 0, 0, 0))
-        btn_sauvegarder.bind(on_press=self.sauvegarder_nouvelles_infos)
-        with btn_sauvegarder.canvas.before:
-            Color(0.75, 0.2, 0.2, 0.9)
-            btn_sauvegarder.ombre = RoundedRectangle(pos=(btn_sauvegarder.x + dp(3), btn_sauvegarder.y - dp(3)), size=btn_sauvegarder.size, radius=[dp(20)])
-            Color(0.2, 0.7, 0.4, 1)
-            btn_sauvegarder.fond = RoundedRectangle(pos=btn_sauvegarder.pos, size=btn_sauvegarder.size, radius=[dp(20)])
-            btn_sauvegarder.bind(pos=lambda inst, val: setattr(inst.fond, 'pos', val) or setattr(inst.ombre, 'pos', (val[0] + dp(3), val[1] - dp(3))))
-            btn_sauvegarder.bind(size=lambda inst, val: setattr(inst.fond, 'size', val) or setattr(inst.ombre, 'size', val))
-
-        btn_retour_menu = Button(text="« Retour au menu principal", font_size='18sp', text_size=(1 * Window.width - dp(20), None), halign='center', valign='middle', bold=True, size_hint_y=None, height=dp(50), background_color=(0, 0, 0, 0))
-        btn_retour_menu.bind(on_press=lambda x: self.afficher_menu_principal_modes())
-        with btn_retour_menu.canvas.before:
-            Color(0.2, 0.7, 0.4, 0.9)
-            btn_retour_menu.ombre = RoundedRectangle(pos=(btn_retour_menu.x + dp(3), btn_retour_menu.y - dp(3)), size=btn_retour_menu.size, radius=[dp(20)])
-            Color(0.75, 0.2, 0.2, 1)
-            btn_retour_menu.fond = RoundedRectangle(pos=btn_retour_menu.pos, size=btn_retour_menu.size, radius=[dp(20)])
-            btn_retour_menu.bind(pos=lambda inst, val: setattr(inst.fond, 'pos', val) or setattr(inst.ombre, 'pos', (val[0] + dp(3), val[1] - dp(3))))
-            btn_retour_menu.bind(size=lambda inst, val: setattr(inst.fond, 'size', val) or setattr(inst.ombre, 'size', val))
-
-        self.interaction_layout.add_widget(self.input_nom)
-
-        self.interaction_layout.add_widget(self.suggestions_niveau_layout)
-        self.interaction_layout.add_widget(self.input_niveau)
-
-        self.interaction_layout.add_widget(self.suggestions_classe_layout)
-        self.interaction_layout.add_widget(self.input_classe)
-
-        self.interaction_layout.add_widget(self.input_age)
-        self.interaction_layout.add_widget(self.input_sexe)
-        self.interaction_layout.add_widget(btn_sauvegarder)
-        self.interaction_layout.add_widget(btn_retour_menu)
-
-        self.input_niveau.bind(text=self.mettre_a_jour_suggestions_niveau)
-        self.input_classe.bind(text=self.mettre_a_jour_suggestions_classe)
-
-    def mettre_a_jour_suggestions_niveau(self, instance, valeur):
-        self.suggestions_niveau_layout.clear_widgets()
-        saisie = valeur.strip().lower()
-        if not saisie:
-            return
-        for item in self.liste_niveaux_valides:
-            if saisie in item.lower():
-                btn = Button(text=f"Choisir : {item}", size_hint_x=None, width=dp(150), background_color=(0, 0, 0, 0))
-                btn.bind(on_release=lambda b, choix=item: self.selectionner_niveau(choix))
-                self.suggestions_niveau_layout.add_widget(btn)
-                with btn.canvas.before:
-                    Color(0, 0, 0, 0.3)
-                    btn.ombre = RoundedRectangle(pos=(btn.x + dp(3), btn.y - dp(3)), size=btn.size, radius=[dp(20)])
-                    Color(0.3, 0.2, 0.6, 1)
-                    btn.fond = RoundedRectangle(pos=btn.pos, size=btn.size, radius=[dp(20)])
-                    btn.bind(pos=lambda inst, val: setattr(inst.fond, 'pos', val) or setattr(inst.ombre, 'pos', (val[0] + dp(3), val[1] - dp(3))))
-                    btn.bind(size=lambda inst, val: setattr(inst.fond, 'size', val) or setattr(inst.ombre, 'size', val))
-
-    def selectionner_niveau(self, choix):
-        self.input_niveau.text = choix
-        self.suggestions_niveau_layout.clear_widgets()
-
-    def mettre_a_jour_suggestions_classe(self, instance, valeur):
-        self.suggestions_classe_layout.clear_widgets()
-        saisie = valeur.strip().lower()
-        if not saisie:
-            return
-        for item in self.liste_classes_valides:
-            if saisie in item.lower():
-                btn = Button(text=f"Choisir : {item}", size_hint_x=None, width=dp(150), background_color=(0, 0, 0, 0))
-                btn.bind(on_release=lambda b, choix=item: self.selectionner_classe(choix))
-                with btn.canvas.before:
-                    Color(0, 0, 0, 0.3)
-                    btn.ombre = RoundedRectangle(pos=(btn.x + dp(3), btn.y - dp(3)), size=btn.size, radius=[dp(20)])
-                    Color(0.3, 0.2, 0.6, 1)
-                    btn.fond = RoundedRectangle(pos=btn.pos, size=btn.size, radius=[dp(20)])
-                    btn.bind(pos=lambda inst, val: setattr(inst.fond, 'pos', val) or setattr(inst.ombre, 'pos', (val[0] + dp(3), val[1] - dp(3))))
-                    btn.bind(size=lambda inst, val: setattr(inst.fond, 'size', val) or setattr(inst.ombre, 'size', val))
-                self.suggestions_classe_layout.add_widget(btn)
-
-    def selectionner_classe(self, choix):
-        self.input_classe.text = choix
-        self.suggestions_classe_layout.clear_widgets()
-
-    def sauvegarder_nouvelles_infos(self, instance):
-        niveau_saisi = self.input_niveau.text.strip()
-        classe_saisie = self.input_classe.text.strip()
-
-        if niveau_saisi not in self.liste_niveaux_valides:
-            self.question_label.text = "Erreur : Veuillez sélectionner un niveau valide parmi les propositions. Ou verifier si vous avez tout remplie "
-            return
-
-        if classe_saisie not in self.liste_classes_valides:
-            self.question_label.text = "Erreur : Veuillez sélectionner une classe valide parmi les propositions et assurez vous que les cases classe et niveau son  saisie."
-            return
-
-        self.nom_utilisateur = self.input_nom.text
-        self.niveau_utilisateur = niveau_saisi
-        self.classe_utilisateur = classe_saisie
-        self.age_utilisateur = self.input_age.text
-        self.sexe_utilisateur = self.input_sexe.text
-
-        self.question_label.text = "Modifications enregistrées avec succès !"
-        self.sauvegarder_donnees_locales()
-        self.synchroniser_identite()                      # le serveur reçoit aussi le nouveau profil
-
-    def jouer_musique_fade_in(self, chemin_fichier):
-        if not getattr(self, 'musique_active', True):
-            return
-
-        if self.sound:
-            self.sound.stop()
-            self.sound.unload()
-
-        self.sound = SoundLoader.load(chemin_fichier)
-
-        if self.sound:
-            self.sound.volume = 0
-            self.sound.play()
-            Clock.schedule_interval(self.augmenter_volume, 0.2)
-            print(f"Lecture en cours (Spéciale) : {os.path.basename(chemin_fichier)}")
+        self.page_modifier_infos()
 
     def augmenter_volume(self, dt):
         volume_max = getattr(self, 'volume_musique', 0.5)
@@ -1318,13 +491,6 @@ body {{ margin: 0; padding: 12px; font-family: sans-serif; font-size: 19px; line
 
     def _update_text_size(self, instance, value):
         instance.text_size = value
-
-    def _lier_retour_isole(self, callback):
-        ancien = getattr(self, '_cb_retour_isole', None)
-        if ancien:
-            self.btn_retour_isole.unbind(on_press=ancien)
-        self._cb_retour_isole = callback
-        self.btn_retour_isole.bind(on_press=callback)
 
     def nettoyer_boutons_bas(self):
         self._disposition_standard()
@@ -1602,19 +768,7 @@ body {{ margin: 0; padding: 12px; font-family: sans-serif; font-size: 19px; line
 
     def afficher_popup_succes_identifiant(self, identifiant_cree):
         """Écran (et non plus un popup) : l'identifiant s'affiche, « Continuer » ouvre le menu."""
-        if self.page_identifiant(identifiant_cree):
-            return
-        self._ecran("Compte prêt", "", 0.08)
-        L = self.interaction_layout
-        L.add_widget(etiquette(f"Félicitations {self.nom_utilisateur} !", taille="22sp", gras=True, couleur=(0.2, 0.9, 0.5, 1)))
-        L.add_widget(etiquette("Ton identifiant unique et permanent est :", taille="16sp"))
-        L.add_widget(etiquette(str(identifiant_cree), taille="32sp", gras=True, couleur=(1, 0.84, 0, 1)))
-        L.add_widget(etiquette("Note-le bien : avec ton mot de passe, il te permet de retrouver ton compte sur un autre téléphone.",
-                               taille="14sp", couleur=(0.75, 0.78, 0.95, 1)))
-        L.add_widget(bouton_neon("Copier mon identifiant", (0.12, 0.08, 0.26, 1), self.copier_identifiant, h=52))
-        L.add_widget(bouton_neon("Continuer", (0.13, 0.80, 0.42, 1), self.afficher_menu_principal_modes, h=58, font="19sp",
-                                 neon=(0.13, 0.80, 0.42, 1)))
-        self._fixer_hauteur()
+        self.page_identifiant(identifiant_cree)
 
     def afficher_menu_principal_modes(self):
         self._defi_actif = False
@@ -1646,186 +800,12 @@ body {{ margin: 0; padding: 12px; font-family: sans-serif; font-size: 19px; line
         rang_actuel = self.obtenir_rang_actuel()
         self.info_label.text = f"{self.nom_utilisateur}    LV:{self.niveau_profil}\n{rang_actuel}  XP:{self.xp}  RP:{self.points_de_rang}"
         self.question_label.text = f" Bienvenue sur Math Quiz, cher\n{self.nom_utilisateur}\n\nSélectionne une activité pour commencer :"
-        if self.page_accueil():                      # page d'accueil plein écran ; sinon on garde les boutons ci-dessous
-            return
+        self.page_accueil()
 
-        layout_l1 = BoxLayout(orientation='horizontal', size_hint=(1, None), height=dp(50), spacing=dp(10))
-
-        btn_entrainement = Button(text=" Entraînement ", font_size='22sp', text_size=(1 * Window.width - dp(20), None), halign='center', valign='middle', bold=True, background_color=(0, 0, 0, 0), size_hint=(1, None), height=dp(50))
-        btn_entrainement.bind(on_press=lambda x: self.selectionner_mode("Entraînement"))
-        with btn_entrainement.canvas.before:
-            Color(0, 0, 0, 0.3)
-            btn_entrainement.ombre = RoundedRectangle(pos=(btn_entrainement.x + dp(17), btn_entrainement.y - dp(17)), size=btn_entrainement.size, radius=[dp(27)])
-            Color(0.14, 0.09, 0.32, 1)
-            btn_entrainement.fond = RoundedRectangle(pos=btn_entrainement.pos, size=btn_entrainement.size, radius=[dp(27)])
-            btn_entrainement.bind(pos=lambda inst, val: setattr(inst.fond, 'pos', val) or setattr(inst.ombre, 'pos', (val[0] + dp(3), val[1] - dp(3))))
-            btn_entrainement.bind(size=lambda inst, val: setattr(inst.fond, 'size', val) or setattr(inst.ombre, 'size', val))
-        layout_l1.add_widget(btn_entrainement)
-
-        btn_examen = Button(text="Examen Blanc ", font_size='22sp', text_size=(1 * Window.width - dp(20), None), halign='center', valign='middle', bold=True, background_color=(0, 0, 0, 0), size_hint_y=None, height=dp(50))
-        btn_examen.bind(on_press=lambda x: self.selectionner_mode("Examen"))
-        with btn_examen.canvas.before:
-            Color(0, 0, 0, 0.3)
-            btn_examen.ombre = RoundedRectangle(pos=(btn_examen.x + dp(17), btn_examen.y - dp(17)), size=btn_examen.size, radius=[dp(27)])
-            Color(0.14, 0.09, 0.32, 1)
-            btn_examen.fond = RoundedRectangle(pos=btn_examen.pos, size=btn_examen.size, radius=[dp(27)])
-            btn_examen.bind(pos=lambda inst, val: setattr(inst.fond, 'pos', val) or setattr(inst.ombre, 'pos', (val[0] + dp(3), val[1] - dp(3))))
-            btn_examen.bind(size=lambda inst, val: setattr(inst.fond, 'size', val) or setattr(inst.ombre, 'size', val))
-        layout_l1.add_widget(btn_examen)
-
-        self.interaction_layout.add_widget(layout_l1)
-
-        layout_l2 = BoxLayout(orientation='horizontal', size_hint=(1, None), height=dp(50), spacing=dp(10))
-
-        btn_jouer_4 = Button(text="Multijoueur & Classe", font_size='22sp', bold=True, text_size=(1 * Window.width - dp(20), None), halign='center', valign='middle', background_color=(0, 0, 0, 0))
-        btn_jouer_4.bind(on_press=self.afficher_hub_multijoueur)
-        with btn_jouer_4.canvas.before:
-            Color(0, 0, 0, 0.3)
-            btn_jouer_4.ombre = RoundedRectangle(pos=(btn_jouer_4.x + dp(17), btn_jouer_4.y - dp(17)), size=btn_jouer_4.size, radius=[dp(27)])
-            Color(0.14, 0.09, 0.32, 1)
-            btn_jouer_4.fond = RoundedRectangle(pos=btn_jouer_4.pos, size=btn_jouer_4.size, radius=[dp(27)])
-            btn_jouer_4.bind(pos=lambda inst, val: setattr(inst.fond, 'pos', val) or setattr(inst.ombre, 'pos', (val[0] + dp(3), val[1] - dp(3))))
-            btn_jouer_4.bind(size=lambda inst, val: setattr(inst.fond, 'size', val) or setattr(inst.ombre, 'size', val))
-        layout_l2.add_widget(btn_jouer_4)
-
-        btn_stats = Button(text=" Salle des Rangs\n & Statistiques", font_size='22sp', text_size=(1 * Window.width - dp(20), None), halign='center', valign='middle', bold=True, background_color=(0, 0, 0, 0), size_hint_y=None, height=dp(50))
-        btn_stats.bind(on_press=self.afficher_sous_menu_evolution)
-        with btn_stats.canvas.before:
-            Color(0, 0, 0, 0.3)
-            btn_stats.ombre = RoundedRectangle(pos=(btn_stats.x + dp(17), btn_stats.y - dp(17)), size=btn_stats.size, radius=[dp(27)])
-            Color(0.14, 0.09, 0.32, 1)
-            btn_stats.fond = RoundedRectangle(pos=btn_stats.pos, size=btn_stats.size, radius=[dp(27)])
-            btn_stats.bind(pos=lambda inst, val: setattr(inst.fond, 'pos', val) or setattr(inst.ombre, 'pos', (val[0] + dp(3), val[1] - dp(3))))
-            btn_stats.bind(size=lambda inst, val: setattr(inst.fond, 'size', val) or setattr(inst.ombre, 'size', val))
-        layout_l2.add_widget(btn_stats)
-        self.interaction_layout.add_widget(layout_l2)
-
-        btn_avis_general = Button(text=" Avis au Développeur", font_size='22sp', text_size=(1 * Window.width - dp(20), None), halign='center', valign='middle', bold=True, background_color=(0, 0, 0, 0), size_hint=(1, None), height=dp(50))
-        btn_avis_general.bind(on_press=self.afficher_interface_avis_general)
-        with btn_avis_general.canvas.before:
-            Color(0, 0, 0, 0.3)
-            btn_avis_general.ombre = RoundedRectangle(pos=(btn_avis_general.x + dp(17), btn_avis_general.y - dp(17)), size=btn_avis_general.size, radius=[dp(27)])
-            Color(0.831, 0.682, 0.216, 1)
-            btn_avis_general.fond = RoundedRectangle(pos=btn_avis_general.pos, size=btn_avis_general.size, radius=[dp(27)])
-            btn_avis_general.bind(pos=lambda inst, val: setattr(inst.fond, 'pos', val) or setattr(inst.ombre, 'pos', (val[0] + dp(3), val[1] - dp(3))))
-            btn_avis_general.bind(size=lambda inst, val: setattr(inst.fond, 'size', val) or setattr(inst.ombre, 'size', val))
-        self.interaction_layout.add_widget(btn_avis_general)
-
-        layout_l3 = BoxLayout(orientation='horizontal', size_hint=(1, None), height=dp(50), spacing=dp(10))
-
-        btn_niveaux_activites = Button(text="Niveaux d'Activités", font_size='22sp', bold=True, text_size=(1 * Window.width - dp(20), None), halign='center', valign='middle', background_color=(0, 0, 0, 0))
-        btn_niveaux_activites.bind(on_press=self.afficher_sous_menu_niveaux_activites)
-        with btn_niveaux_activites.canvas.before:
-            Color(0, 0, 0, 0.3)
-            btn_niveaux_activites.ombre = RoundedRectangle(pos=(btn_niveaux_activites.x + dp(17), btn_niveaux_activites.y - dp(17)), size=btn_niveaux_activites.size, radius=[dp(27)])
-            Color(0.14, 0.09, 0.32, 1)
-            btn_niveaux_activites.fond = RoundedRectangle(pos=btn_niveaux_activites.pos, size=btn_niveaux_activites.size, radius=[dp(27)])
-            btn_niveaux_activites.bind(pos=lambda inst, val: setattr(inst.fond, 'pos', val) or setattr(inst.ombre, 'pos', (val[0] + dp(3), val[1] - dp(3))))
-            btn_niveaux_activites.bind(size=lambda inst, val: setattr(inst.fond, 'size', val) or setattr(inst.ombre, 'size', val))
-        layout_l3.add_widget(btn_niveaux_activites)
-
-        btn_sujets = Button(text="Sujets Casse-Tête", font_size='22sp', bold=True, text_size=(1 * Window.width - dp(20), None), halign='center', valign='middle', background_color=(0, 0, 0, 0))
-        btn_sujets.bind(on_press=self.afficher_sous_menu_sujets_casse_tete)
-        with btn_sujets.canvas.before:
-            Color(0, 0, 0, 0.3)
-            btn_sujets.ombre = RoundedRectangle(pos=(btn_sujets.x + dp(17), btn_sujets.y - dp(17)), size=btn_sujets.size, radius=[dp(27)])
-            Color(0.14, 0.09, 0.32, 1)
-            btn_sujets.fond = RoundedRectangle(pos=btn_sujets.pos, size=btn_sujets.size, radius=[dp(27)])
-            btn_sujets.bind(pos=lambda inst, val: setattr(inst.fond, 'pos', val) or setattr(inst.ombre, 'pos', (val[0] + dp(3), val[1] - dp(3))))
-            btn_sujets.bind(size=lambda inst, val: setattr(inst.fond, 'size', val) or setattr(inst.ombre, 'size', val))
-        layout_l3.add_widget(btn_sujets)
-        self.interaction_layout.add_widget(layout_l3)
-
-        layout_l4 = BoxLayout(orientation='horizontal', size_hint=(1, None), height=dp(50), spacing=dp(10))
-
-        btn_ia = Button(text='Lancer l\'IA (en ligne) ', font_size='22sp', height=dp(50), bold=True, text_size=(1 * Window.width - dp(20), None), halign='center', valign='middle', size_hint=(1, None), background_color=(0, 0, 0, 0))
-        with btn_ia.canvas.before:
-            Color(0, 0, 0, 0.3)
-            btn_ia.ombre = RoundedRectangle(pos=(btn_ia.x + dp(12), btn_ia.y - dp(12)), size=btn_ia.size, radius=[dp(27)])
-            Color(0.14, 0.09, 0.32, 1)
-            btn_ia.fond = RoundedRectangle(pos=btn_ia.pos, size=btn_ia.size, radius=[dp(27)])
-            btn_ia.bind(pos=lambda inst, val: setattr(inst.fond, 'pos', val) or setattr(inst.ombre, 'pos', (val[0] + dp(3), val[1] - dp(3))))
-            btn_ia.bind(size=lambda inst, val: setattr(inst.fond, 'size', val) or setattr(inst.ombre, 'size', val))
-        layout_l4.add_widget(btn_ia)
-        btn_ia.bind(on_press=self.afficher_menu_ia_parametres)
-
-        btn = Button(text='Joueurs & Stats en ligne', font_size='22sp', text_size=(1 * Window.width - dp(20), None), halign='center', valign='middle', bold=True, background_color=(0, 0, 0, 0))
-        with btn.canvas.before:
-            Color(0, 0, 0, 0.3)
-            btn.ombre = RoundedRectangle(pos=(btn.x + dp(12), btn.y - dp(12)), size=btn.size, radius=[dp(27)])
-            Color(0.14, 0.09, 0.32, 1)
-            btn.fond = RoundedRectangle(pos=btn.pos, size=btn.size, radius=[dp(27)])
-            btn.bind(pos=lambda inst, val: setattr(inst.fond, 'pos', val) or setattr(inst.ombre, 'pos', (val[0] + dp(3), val[1] - dp(3))))
-            btn.bind(size=lambda inst, val: setattr(inst.fond, 'size', val) or setattr(inst.ombre, 'size', val))
-        btn.bind(on_press=self.afficher_module_joueurs)
-        layout_l4.add_widget(btn)
-        self.interaction_layout.add_widget(layout_l4)
-
-        btn_autres = Button(text='Mode Classe (Professeur / Élève)', font_size='22sp', bold=True, text_size=(1 * Window.width - dp(20), None), halign='center', valign='middle', size_hint=(1, None), height=dp(50), background_color=(0, 0, 0, 0))
-        with btn_autres.canvas.before:
-            Color(0, 0, 0, 0.3)
-            btn_autres.ombre = RoundedRectangle(pos=(btn_autres.x + dp(12), btn_autres.y - dp(12)), size=btn_autres.size, radius=[dp(27)])
-            Color(0.14, 0.09, 0.32, 1)
-            btn_autres.fond = RoundedRectangle(pos=btn_autres.pos, size=btn_autres.size, radius=[dp(27)])
-            btn_autres.bind(pos=lambda inst, val: setattr(inst.fond, 'pos', val) or setattr(inst.ombre, 'pos', (val[0] + dp(3), val[1] - dp(3))))
-            btn_autres.bind(size=lambda inst, val: setattr(inst.fond, 'size', val) or setattr(inst.ombre, 'size', val))
-        btn_autres.bind(on_press=self.afficher_hub_multijoueur)
-        self.interaction_layout.add_widget(btn_autres)
-
-    def obtenir_index_palier_requis(self, nom_activite):
-        if self.btn_parametres in self.info_layout.children:
-            self.info_layout.remove_widget(self.btn_parametres)
-
-        seuils_rangs = {
-            "Calcul Mental Éclair": "Bronze I ",
-            "Arithmétique de Base": "Bronze III ",
-            "Fractions & Proportions": "Argent I ",
-            "Équations du 1er Degré": "Argent III ",
-            "Puissances & Racines": "Or I ",
-            "Identités Remarquables": "Or III ",
-            "Systèmes Linéaires": "Platine I ",
-            "Dérivation & Limites": "Platine III ",
-            "Nombres Complexes": "Diamant I ",
-            "Calcul Intégral": "Diamant III ",
-            "Mécanique du Point": "Héroïque I ",
-            "Thermodynamique Appliquée": "Maître I ",
-            "Optique Géométrique": "Grand Maître I ",
-            "Électrostatique Avancée": "Master I ",
-            "Théorèmes Vectoriels Complexes": "Grand Master I ",
-            "Physique Quantique 101": "Leadership "
-        }
-        nom_rang_requis = seuils_rangs.get(nom_activite, "Bronze I ")
-        try:
-            return self.LISTE_RANGS.index(nom_rang_requis)
-        except ValueError:
-            return 0
 
     def afficher_sous_menu_niveaux_activites(self, instance):
         self.locky_signal("activites")
-        if self.page_activites():
-            return
-        classe = self.classe_reelle()
-        if not classe:
-            self.message_classe_requise_kivy("Niveaux d'Activités")
-            return
-        self.nettoyer_boutons_bas()
-        self.scroll_texte.size_hint_y = 0.16
-        self.scroll_interaction.size_hint_y = 0.84
-        self.interaction_layout.clear_widgets()
-        self.info_label.text = f"Niveaux d'Activités · {classe}"
-        self.question_label.text = f"Progresse pour débloquer les activités de ta classe, {self.nom_utilisateur} :"
-        liste = self.activites_classe()
-        grille = GridLayout(cols=1, spacing=dp(10), size_hint_y=None, height=len(liste) * dp(60))
-        for a, ouvert in liste:
-            if ouvert:
-                b = bouton_neon(f"✔ {a['nom']}", (0.2, 0.7, 0.4, 1), lambda k=a["cle"]: self.lancer_activite_niveau(k), h=50, font="15sp")
-            else:
-                req = self.LISTE_RANGS[a["rang"]].strip()
-                b = bouton_neon(f"{a['nom']}\n[Requis : {req}]", (0.14, 0.09, 0.32, 1), lambda r=req: self.alerte_activite_verrouillee(r), h=50, font="13sp")
-            grille.add_widget(b)
-        self.interaction_layout.height = len(liste) * dp(60) + dp(120)
-        self.interaction_layout.add_widget(grille)
-        self.interaction_layout.add_widget(bouton_neon("« Revenir à l'Accueil", (0.75, 0.2, 0.2, 1), self.afficher_menu_principal_modes, h=50, font="18sp"))
+        self.page_activites()
 
     # ------------------------------------------------------------------------------------------
     # Modules « Niveaux d'Activités » (16) et « Sujets Casse-Tête » (3) : séries de questions à
@@ -1842,39 +822,18 @@ body {{ margin: 0; padding: 12px; font-family: sans-serif; font-size: 19px; line
 
     def lancer_activite_niveau(self, cle):
         if not self.classe_reelle():
-            self.page_classe_requise("Niveaux d'activités", "Niveaux d'activités") or self.message_classe_requise_kivy("Niveaux d'Activités")
+            self.page_classe_requise("Niveaux d'activités", "Niveaux d'activités")
             return
         self._demarrer_session_defi("activite", cle, nom_activite(self.classe_reelle(), cle),
                                     lambda: self.afficher_sous_menu_niveaux_activites(None), "« Retour aux niveaux")
 
-    def alerte_activite_verrouillee(self, rang_requis):
-        self.question_label.text = f"ACTIVITÉ VERROUILLÉE !\n\nTu dois atteindre au minimum le grade '{rang_requis}' pour débloquer cette option. Améliore ton rang !"
-
     def afficher_sous_menu_sujets_casse_tete(self, instance):
         self.locky_signal("casse_tete")
-        if self.page_casse_tete():
-            return
-        classe = self.classe_reelle()
-        if not classe:
-            self.message_classe_requise_kivy("Sujets Casse-Tête")
-            return
-        if self.btn_parametres in self.info_layout.children:
-            self.info_layout.remove_widget(self.btn_parametres)
-        self.nettoyer_boutons_bas()
-        self.scroll_texte.size_hint_y = 0.32
-        self.scroll_interaction.size_hint_y = 0.68
-        self.interaction_layout.clear_widgets()
-        self.info_label.text = f"Sujets Casse-Tête · {classe}"
-        self.question_label.text = f"Prépare tes neurones, {self.nom_utilisateur}. Sélectionne un défi logique de ta classe :"
-        for c in self.casse_tetes_classe():
-            self.interaction_layout.add_widget(bouton_neon(c["nom"], (0.14, 0.09, 0.32, 1), lambda k=c["cle"]: self.lancer_sujet_casse_tete(k), h=54, font="18sp"))
-        self.interaction_layout.add_widget(bouton_neon("🧊 Bientôt : casse-tête en 3D animée", (0.2, 0.15, 0.3, 1),
-                                                       lambda: self.toast("Les casse-tête en 3D animée arrivent bientôt !"), h=50, font="15sp"))
-        self.interaction_layout.add_widget(bouton_neon("« Revenir à l'Accueil", (0.75, 0.2, 0.2, 1), self.afficher_menu_principal_modes, h=50, font="18sp"))
+        self.page_casse_tete()
 
     def lancer_sujet_casse_tete(self, cle):
         if not self.classe_reelle():
-            self.page_classe_requise("Sujets casse-tête", "Sujets casse-tête") or self.message_classe_requise_kivy("Sujets Casse-Tête")
+            self.page_classe_requise("Sujets casse-tête", "Sujets casse-tête")
             return
         self._demarrer_session_defi("casse_tete", cle, nom_casse_tete(cle),
                                     lambda: self.afficher_sous_menu_sujets_casse_tete(None), "« Retour aux sujets")
@@ -1975,376 +934,7 @@ body {{ margin: 0; padding: 12px; font-family: sans-serif; font-size: 19px; line
                         [(s["texte_retour"], (0.75, 0.2, 0.2, 1), s["retour"]), ("Rejouer »", (0.2, 0.7, 0.4, 1), rejouer)])
 
     def afficher_sous_menu_joueurs(self, instance):
-        if self.page_nombre_joueurs():
-            return
-        if self.btn_parametres in self.info_layout.children:
-            self.info_layout.remove_widget(self.btn_parametres)
-        self.nettoyer_boutons_bas()
-        self.scroll_texte.size_hint_y = 0.32
-        self.scroll_interaction.size_hint_y = 0.68
-        self.interaction_layout.clear_widgets()
-        self.info_label.text = "Joue jusqu'à 4"
-        self.question_label.text = "Affrontez-vous en multijoueur local sur le même appareil !\nAppuyez ci-dessous pour choisir le nombre de participants :"
-
-        btn_ouvrir_popup = Button(
-            text="Choisir le nombre de joueurs",
-            font_size='22sp', bold=True,
-            text_size=(1 * Window.width - dp(20), None),
-            halign='center', valign='middle',
-            size_hint=(1, None), height=dp(60),
-            background_color=(0, 0, 0, 0)
-        )
-        btn_ouvrir_popup.bind(on_press=self.ouvrir_popup_nombre_joueurs)
-        with btn_ouvrir_popup.canvas.before:
-            Color(0, 0, 0, 0.3)
-            btn_ouvrir_popup.ombre = RoundedRectangle(pos=(btn_ouvrir_popup.x + dp(17), btn_ouvrir_popup.y - dp(17)), size=btn_ouvrir_popup.size, radius=[dp(27)])
-            Color(0.14, 0.09, 0.32, 1)
-            btn_ouvrir_popup.fond = RoundedRectangle(pos=btn_ouvrir_popup.pos, size=btn_ouvrir_popup.size, radius=[dp(27)])
-            btn_ouvrir_popup.bind(pos=lambda inst, val: setattr(inst.fond, 'pos', val) or setattr(inst.ombre, 'pos', (val[0] + dp(3), val[1] - dp(3))))
-            btn_ouvrir_popup.bind(size=lambda inst, val: setattr(inst.fond, 'size', val) or setattr(inst.ombre, 'size', val))
-        self.interaction_layout.add_widget(btn_ouvrir_popup)
-
-        btn_retour = Button(text="« Revenir à l'Accueil", font_size='22sp', bold=True, text_size=(1 * Window.width - dp(20), None), halign='center', valign='middle', size_hint=(1, None), height=dp(50), background_color=(0, 0, 0, 0))
-        btn_retour.bind(on_press=lambda x: self.afficher_menu_principal_modes())
-        self.interaction_layout.add_widget(btn_retour)
-        with btn_retour.canvas.before:
-            Color(0, 0, 0, 0.3)
-            btn_retour.ombre = RoundedRectangle(pos=(btn_retour.x + dp(17), btn_retour.y - dp(17)), size=btn_retour.size, radius=[dp(27)])
-            Color(0.75, 0.2, 0.2, 1)
-            btn_retour.fond = RoundedRectangle(pos=btn_retour.pos, size=btn_retour.size, radius=[dp(27)])
-            btn_retour.bind(pos=lambda inst, val: setattr(inst.fond, 'pos', val) or setattr(inst.ombre, 'pos', (val[0] + dp(3), val[1] - dp(3))))
-            btn_retour.bind(size=lambda inst, val: setattr(inst.fond, 'size', val) or setattr(inst.ombre, 'size', val))
-
-    def ouvrir_popup_nombre_joueurs(self, instance):
-        contenu = BoxLayout(orientation='vertical', padding=dp(20), spacing=dp(15))
-
-        lbl_titre = Label(
-            text=" CHOISISSEZ LES PARTICIPANTS ",
-            font_size='18sp', bold=True,
-            color=(0.0, 0.94, 1.0, 1),
-            size_hint_y=None, height=dp(40)
-        )
-        contenu.add_widget(lbl_titre)
-
-        self.popup_multi = Popup(
-            title="Mode Multijoueur Local",
-            title_align='center',
-            title_size='20sp',
-            content=contenu,
-            size_hint=(0.85, 0.6),
-            auto_dismiss=True
-        )
-
-        couleurs_btn = [
-            (0.18, 0.8, 0.44, 1), (0.95, 0.61, 0.07, 1),
-            (0.11, 0.63, 0.95, 1), (0.9, 0.22, 0.27, 1)
-        ]
-
-        for nb in range(2, 5):
-            btn_nb = Button(
-                text=f" {nb} Joueurs",
-                font_size='18sp', bold=True,
-                background_color=(0, 0, 0, 0),
-                size_hint=(1, None), height=dp(48)
-            )
-            btn_nb.bind(on_press=lambda x, n=nb: [self.popup_multi.dismiss(), self.afficher_sous_menu_config_noms(n)])
-
-            with btn_nb.canvas.before:
-                Color(*couleurs_btn[nb-2])
-                btn_nb.fond_rect = RoundedRectangle(pos=btn_nb.pos, size=btn_nb.size, radius=[dp(12)])
-                btn_nb.bind(pos=lambda inst, val: setattr(inst.fond_rect, 'pos', val))
-                btn_nb.bind(size=lambda inst, val: setattr(inst.fond_rect, 'size', val))
-            contenu.add_widget(btn_nb)
-
-        AndroidMathWebView.masquer_tous()
-        self.popup_multi.bind(on_dismiss=lambda *a: AndroidMathWebView.afficher_tous())
-        self.popup_multi.open()
-
-    def afficher_sous_menu_config_noms(self, nb_joueurs):
-        self.nb_joueurs_actuel = nb_joueurs
-        self.interaction_layout.clear_widgets()
-
-        if hasattr(self, 'scroll_texte') and self.scroll_texte:
-            self.scroll_texte.size_hint_y = None
-            self.scroll_texte.height = 0
-
-        conteneur_config = BoxLayout(
-            orientation='vertical',
-            padding=dp(12),
-            spacing=dp(8),
-            size_hint=(1, 1)
-        )
-
-        lbl_titre = Label(
-            text=f"NOMS & CLASSE ({nb_joueurs} JOUEURS)",
-            font_size='16sp', bold=True,
-            color=(0.95, 0.61, 0.07, 1),
-            size_hint_y=None, height=dp(30)
-        )
-        conteneur_config.add_widget(lbl_titre)
-
-        scroll_inputs = ScrollView(size_hint=(1, 1), do_scroll_x=False)
-        box_inputs = BoxLayout(orientation='vertical', spacing=dp(8), size_hint_y=None)
-        box_inputs.bind(minimum_height=box_inputs.setter('height'))
-
-        self.inputs_noms = []
-        couleurs_joueurs = [
-            ("Joueur 1 (Vert)", (0.18, 0.8, 0.44, 1)),
-            ("Joueur 2 (Orange)", (0.95, 0.61, 0.07, 1)),
-            ("Joueur 3 (Bleu)", (0.11, 0.63, 0.95, 1)),
-            ("Joueur 4 (Rouge)", (0.9, 0.22, 0.27, 1))
-        ]
-
-        for i in range(nb_joueurs):
-            nom_def, col = couleurs_joueurs[i]
-            lbl = Label(text=f"{nom_def}", bold=True, color=col, size_hint_y=None, height=dp(22))
-            box_inputs.add_widget(lbl)
-
-            inp_nom = TextInput(hint_text="Nom / Pseudo", multiline=False, size_hint_y=None, height=dp(38))
-            box_inputs.add_widget(inp_nom)
-            self.inputs_noms.append(inp_nom)
-
-        lbl_classe = Label(text=" Classe commune :", bold=True, color=(0.0, 0.94, 1.0, 1), size_hint_y=None, height=dp(22))
-        box_inputs.add_widget(lbl_classe)
-
-        self.input_classe_commune = TextInput(hint_text="Ex: 3éme , Terminale...", multiline=False, size_hint_y=None, height=dp(38))
-        self.input_classe_commune.bind(text=self.mettre_a_jour_suggestions_classes)
-        box_inputs.add_widget(self.input_classe_commune)
-
-        self.layout_suggestions = BoxLayout(orientation='vertical', size_hint_y=None, height=dp(0))
-        box_inputs.add_widget(self.layout_suggestions)
-
-        # --- calculatrice : autorisée ou non pendant cette session de groupe ---
-        self.btn_calc_groupe = Button(size_hint_y=None, height=dp(44), bold=True, font_size='15sp')
-
-        def _maj_btn_calc():
-            ok_ = getattr(self, 'calc_groupe_autorisee', True)
-            self.btn_calc_groupe.text = "Calculatrice : AUTORISÉE" if ok_ else "Calculatrice : INTERDITE"
-            self.btn_calc_groupe.background_color = (0.15, 0.6, 0.35, 1) if ok_ else (0.75, 0.2, 0.2, 1)
-
-        def _basculer_calc(*_):
-            self.calc_groupe_autorisee = not getattr(self, 'calc_groupe_autorisee', True)
-            _maj_btn_calc()
-        self.btn_calc_groupe.bind(on_release=_basculer_calc)
-        _maj_btn_calc()
-        box_inputs.add_widget(self.btn_calc_groupe)
-
-        scroll_inputs.add_widget(box_inputs)
-        conteneur_config.add_widget(scroll_inputs)
-
-        btn_retour = Button(text=" Etape precedente", font_size='16sp', bold=True, text_size=(1 * Window.width - dp(20), None), halign='center', valign='middle', size_hint=(0.7, None), height=dp(50), background_color=(0, 0, 0, 0))
-        btn_retour.bind(on_press=self.afficher_sous_menu_joueurs)
-        conteneur_config.add_widget(btn_retour)
-        with btn_retour.canvas.before:
-            Color(0, 0, 0, 0.3)
-            btn_retour.ombre = RoundedRectangle(pos=(btn_retour.x + dp(17), btn_retour.y - dp(17)), size=btn_retour.size, radius=[dp(27)])
-            Color(0.75, 0.2, 0.2, 1)
-            btn_retour.fond = RoundedRectangle(pos=btn_retour.pos, size=btn_retour.size, radius=[dp(27)])
-            btn_retour.bind(pos=lambda inst, val: setattr(inst.fond, 'pos', val) or setattr(inst.ombre, 'pos', (val[0] + dp(3), val[1] - dp(3))))
-            btn_retour.bind(size=lambda inst, val: setattr(inst.fond, 'size', val) or setattr(inst.ombre, 'size', val))
-
-        btn_suivant = Button(text="Étape Suivante ", font_size='16sp', bold=True, text_size=(1 * Window.width - dp(20), None), size_hint=(0.7, None), halign='center', valign='middle', height=dp(46), background_color=(0, 0, 0, 0))
-        btn_suivant.bind(on_press=self.ouvrir_popup_pave_numerique_questions)
-        conteneur_config.add_widget(btn_suivant)
-
-        self.interaction_layout.add_widget(conteneur_config)
-
-        with btn_suivant.canvas.before:
-            Color(0, 0, 0, 0.3)
-            btn_suivant.ombre = RoundedRectangle(pos=(btn_suivant.x + dp(17), btn_suivant.y - dp(17)), size=btn_suivant.size, radius=[dp(27)])
-            Color(0.11, 0.63, 0.95, 1)
-            btn_suivant.fond = RoundedRectangle(pos=btn_suivant.pos, size=btn_suivant.size, radius=[dp(27)])
-            btn_suivant.bind(pos=lambda inst, val: setattr(inst.fond, 'pos', val) or setattr(inst.ombre, 'pos', (val[0] + dp(3), val[1] - dp(3))))
-            btn_suivant.bind(size=lambda inst, val: setattr(inst.fond, 'size', val) or setattr(inst.ombre, 'size', val))
-
-    def ouvrir_popup_pave_numerique_questions(self, instance):
-        contenu = BoxLayout(orientation='vertical', padding=dp(20), spacing=dp(15))
-
-        with contenu.canvas.before:
-            Color(0.1, 0.13, 0.2, 1)
-            contenu.bg = RoundedRectangle(pos=contenu.pos, size=contenu.size, radius=[dp(16)])
-            contenu.bind(pos=lambda inst, val: setattr(inst.bg, 'pos', val))
-            contenu.bind(size=lambda inst, val: setattr(inst.bg, 'size', val))
-
-        lbl_titre = Label(
-            text="Nombre de Questions",
-            font_size='18sp', bold=True,
-            color=(0.95, 0.75, 0.2, 1),
-            size_hint_y=None, height=dp(35),
-            halign='center', valign='middle'
-        )
-        lbl_titre.bind(size=lambda inst, val: setattr(inst, 'text_size', val))
-        contenu.add_widget(lbl_titre)
-
-        cadre_affichage = BoxLayout(size_hint=(1, None), height=dp(55), padding=dp(5))
-        with cadre_affichage.canvas.before:
-            Color(0.06, 0.08, 0.12, 1)
-            cadre_affichage.bg = RoundedRectangle(pos=cadre_affichage.pos, size=cadre_affichage.size, radius=[dp(12)])
-            cadre_affichage.bind(pos=lambda inst, val: setattr(inst.bg, 'pos', val))
-            cadre_affichage.bind(size=lambda inst, val: setattr(inst.bg, 'size', val))
-
-        self.lbl_affichage_nb = Label(
-            text="5", font_size='30sp', bold=True,
-            color=(0.2, 0.9, 0.5, 1),
-            halign='center', valign='middle'
-        )
-        self.lbl_affichage_nb.bind(size=lambda inst, val: setattr(inst, 'text_size', val))
-        cadre_affichage.add_widget(self.lbl_affichage_nb)
-        contenu.add_widget(cadre_affichage)
-
-        pave_grid = GridLayout(cols=3, spacing=dp(8), size_hint=(1, 1))
-
-        def appuyer_touche(valeur):
-            txt_actuel = self.lbl_affichage_nb.text
-            if valeur == "C":
-                self.lbl_affichage_nb.text = "0"
-            elif valeur == "DEL":
-                if len(txt_actuel) > 1:
-                    self.lbl_affichage_nb.text = txt_actuel[:-1]
-                else:
-                    self.lbl_affichage_nb.text = "0"
-            else:
-                if txt_actuel == "0":
-                    self.lbl_affichage_nb.text = valeur
-                elif len(txt_actuel) < 2:
-                    self.lbl_affichage_nb.text += valeur
-
-        touches = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'C', '0', 'DEL']
-        for t in touches:
-            btn_t = Button(
-                text=t, font_size='20sp', bold=True,
-                background_color=(0, 0, 0, 0),
-                color=(1, 1, 1, 1)
-            )
-
-            with btn_t.canvas.before:
-                Color(0.16, 0.22, 0.32, 1) if t not in ['C', 'DEL'] else Color(0.3, 0.15, 0.18, 1)
-                btn_t.fond = RoundedRectangle(pos=btn_t.pos, size=btn_t.size, radius=[dp(10)])
-                btn_t.bind(pos=lambda inst, val: setattr(inst.fond, 'pos', val))
-                btn_t.bind(size=lambda inst, val: setattr(inst.fond, 'size', val))
-
-            btn_t.bind(on_press=lambda x, key=t: appuyer_touche(key))
-            pave_grid.add_widget(btn_t)
-
-        contenu.add_widget(pave_grid)
-
-        layout_actions = BoxLayout(
-            orientation='horizontal',
-            spacing=dp(10),
-            size_hint=(1, None),
-            height=dp(50)
-        )
-
-        btn_retour_pop = Button(
-            text="« Retour",
-            font_size='15sp', bold=True,
-            size_hint=(0.4, 1),
-            background_color=(0, 0, 0, 0),
-            color=(1, 1, 1, 1)
-        )
-        with btn_retour_pop.canvas.before:
-            Color(0.65, 0.18, 0.18, 1)
-            btn_retour_pop.fond = RoundedRectangle(pos=btn_retour_pop.pos, size=btn_retour_pop.size, radius=[dp(10)])
-            btn_retour_pop.bind(pos=lambda inst, val: setattr(inst.fond, 'pos', val))
-            btn_retour_pop.bind(size=lambda inst, val: setattr(inst.fond, 'size', val))
-        btn_retour_pop.bind(on_press=lambda x: self.popup_pave.dismiss())
-        layout_actions.add_widget(btn_retour_pop)
-
-        btn_valider = Button(
-            text="Valider & Lancer ",
-            font_size='15sp', bold=True,
-            size_hint=(0.6, 1),
-            background_color=(0, 0, 0, 0),
-            color=(1, 1, 1, 1)
-        )
-        with btn_valider.canvas.before:
-            Color(0.12, 0.7, 0.35, 1)
-            btn_valider.fond = RoundedRectangle(pos=btn_valider.pos, size=btn_valider.size, radius=[dp(10)])
-            btn_valider.bind(pos=lambda inst, val: setattr(inst.fond, 'pos', val))
-            btn_valider.bind(size=lambda inst, val: setattr(inst.fond, 'size', val))
-        btn_valider.bind(on_press=self.valider_et_lancer_multijoueur)
-        layout_actions.add_widget(btn_valider)
-
-        contenu.add_widget(layout_actions)
-
-        self.popup_pave = Popup(
-            title="",
-            separator_height=0,
-            content=contenu,
-            size_hint=(0.88, 0.82),
-            auto_dismiss=False
-        )
-
-        AndroidMathWebView.masquer_tous()
-        self.popup_pave.bind(on_dismiss=lambda *a: AndroidMathWebView.afficher_tous())
-        self.popup_pave.open()
-
-    def valider_et_lancer_multijoueur(self, instance):
-        try:
-            val_q = int(self.lbl_affichage_nb.text)
-            self.total_questions_par_joueur = val_q if val_q > 0 else 5
-        except ValueError:
-            self.total_questions_par_joueur = 5
-
-        self.joueurs_data = []
-        classe_commune = self.input_classe_commune.text.strip() or "L1 MPC"
-        palettes_couleurs = [
-            (0.12, 0.53, 0.32, 1), (0.8, 0.45, 0.05, 1),
-            (0.08, 0.45, 0.7, 1), (0.7, 0.15, 0.2, 1)
-        ]
-
-        for i in range(self.nb_joueurs_actuel):
-            nom = self.inputs_noms[i].text.strip() or f"Joueur {i+1}"
-            self.joueurs_data.append({
-                'id': i,
-                'nom': nom,
-                'classe': classe_commune,
-                'score': 0,
-                'couleur': palettes_couleurs[i],
-                'a_repondu_tour': False,
-                'reponse_tour': None
-            })
-
-        if hasattr(self, 'popup_pave'):
-            self.popup_pave.dismiss()
-
-        self.initialiser_partie_multijoueur()
-
-    def mettre_a_jour_suggestions_classes(self, instance, valeur):
-        self.layout_suggestions.clear_widgets()
-        saisie = valeur.strip().lower()
-
-        if not saisie:
-            self.layout_suggestions.height = dp(0)
-            return
-
-        suggestions = [c for c in getattr(self, 'ordre_classes', []) if saisie in c.lower()][:3]
-
-        if suggestions:
-            self.layout_suggestions.height = dp(len(suggestions) * 30)
-            for sugg in suggestions:
-                btn_sugg = Button(
-                    text=sugg,
-                    size_hint_y=None, height=dp(28),
-                    background_color=(0, 0, 0, 0),
-                    color=(1, 1, 1, 1)
-                )
-                btn_sugg.bind(on_press=lambda x, s=sugg: self.selectionner_suggestion_classe(s))
-                self.layout_suggestions.add_widget(btn_sugg)
-                with btn_sugg.canvas.before:
-                    Color(0, 0, 0, 0.3)
-                    btn_sugg.ombre = RoundedRectangle(pos=(btn_sugg.x + dp(17), btn_sugg.y - dp(17)), size=btn_sugg.size, radius=[dp(27)])
-                    Color(0.11, 0.24, 0.42, 1)
-                    btn_sugg.fond = RoundedRectangle(pos=btn_sugg.pos, size=btn_sugg.size, radius=[dp(27)])
-                    btn_sugg.bind(pos=lambda inst, val: setattr(inst.fond, 'pos', val) or setattr(inst.ombre, 'pos', (val[0] + dp(3), val[1] - dp(3))))
-                    btn_sugg.bind(size=lambda inst, val: setattr(inst.fond, 'size', val) or setattr(inst.ombre, 'size', val))
-        else:
-            self.layout_suggestions.height = dp(0)
-
-    def selectionner_suggestion_classe(self, nom_classe):
-        self.input_classe_commune.text = nom_classe
-        self.layout_suggestions.clear_widgets()
-        self.layout_suggestions.height = dp(0)
+        self.page_nombre_joueurs()
 
     def choisir_chapitre_aleatoire(self, classe):
         if hasattr(self, 'progression_officielle') and classe in self.progression_officielle:
@@ -2592,379 +1182,10 @@ body {{ margin: 0; padding: 12px; font-family: sans-serif; font-size: 19px; line
         self.numero_question_multi += 1
         self.lancer_prochain_tour_multijoueur()
 
-    def afficher_ecran_resume_multijoueur(self):
-        self._multi_actif = False
-        self.locky_signal("bilan_multi")
-        self._disposition_standard()
-        self.interaction_layout.clear_widgets()
-        self.scroll_texte.clear_widgets()
-        self.scroll_texte.size_hint_y = 1.0
-
-        self.scroll_interaction.size_hint_y = None
-        self.scroll_interaction.height = 0
-
-        self.info_label.text = " Résumé de la Partie & Résultats"
-        self.question_label.text = ""
-
-        racine_resume = BoxLayout(
-            orientation='vertical',
-            size_hint=(1, 1),
-            padding=[dp(6), dp(6), dp(6), dp(6)],
-            spacing=dp(8)
-        )
-
-        web_resume = AndroidMathWebView(size_hint=(1, 1))
-        cartes = []
-        for item in self.historique_global_multi:
-            statut_txt = "Correct" if item['statut'] else ("Disqualifié" if item.get('disqualifie') else "Incorrect")
-            corps = (f"{item.get('enonce_latex') or item['enonce']}\n\n"
-                     f"Réponse donnée : {item.get('choix_latex') or item['choix']}\n"
-                     f"Réponse attendue : {item.get('correcte_latex') or item['correcte']}")
-            exp = item.get('explication_latex') or ''
-            if exp:
-                corps += f"\n\nExplication :\n{exp}"
-            cartes.append((f"{item['joueur']} · {statut_txt}", corps, 'ok' if item['statut'] else 'ko'))
-        web_resume.set_document("Résumé de la partie", cartes)
-        racine_resume.add_widget(web_resume)
-
-        layout_3_boutons = BoxLayout(
-            orientation='horizontal',
-            spacing=dp(6),
-            size_hint=(1, None),
-            height=dp(48)
-        )
-
-        btn_stats = Button(
-            text="Scores", font_size='12sp', bold=True,
-            size_hint=(0.33, 1), background_color=(0, 0, 0, 0)
-        )
-        btn_stats.bind(on_press=self.afficher_popup_statistiques)
-        with btn_stats.canvas.before:
-            Color(0, 0, 0, 0.3)
-            btn_stats.ombre = RoundedRectangle(pos=(btn_stats.x + dp(17), btn_stats.y - dp(17)), size=btn_stats.size, radius=[dp(27)])
-            Color(0.95, 0.61, 0.07, 1)
-            btn_stats.fond = RoundedRectangle(pos=btn_stats.pos, size=btn_stats.size, radius=[dp(27)])
-            btn_stats.bind(pos=lambda inst, val: setattr(inst.fond, 'pos', val) or setattr(inst.ombre, 'pos', (val[0] + dp(3), val[1] - dp(3))))
-            btn_stats.bind(size=lambda inst, val: setattr(inst.fond, 'size', val) or setattr(inst.ombre, 'size', val))
-
-        btn_revanche = Button(
-            text=" Revanche", font_size='12sp', bold=True,
-            size_hint=(0.33, 1), background_color=(0, 0, 0, 0)
-        )
-        btn_revanche.bind(on_press=lambda x: self.initialiser_partie_multijoueur())
-        with btn_revanche.canvas.before:
-            Color(0, 0, 0, 0.3)
-            btn_revanche.ombre = RoundedRectangle(pos=(btn_revanche.x + dp(17), btn_revanche.y - dp(17)), size=btn_revanche.size, radius=[dp(27)])
-            Color(0.11, 0.63, 0.95, 1)
-            btn_revanche.fond = RoundedRectangle(pos=btn_revanche.pos, size=btn_revanche.size, radius=[dp(27)])
-            btn_revanche.bind(pos=lambda inst, val: setattr(inst.fond, 'pos', val) or setattr(inst.ombre, 'pos', (val[0] + dp(3), val[1] - dp(3))))
-            btn_revanche.bind(size=lambda inst, val: setattr(inst.fond, 'size', val) or setattr(inst.ombre, 'size', val))
-
-        btn_retour = Button(
-            text="Accueil", font_size='12sp', bold=True,
-            size_hint=(0.33, 1), background_color=(0, 0, 0, 0)
-        )
-        btn_retour.bind(on_press=lambda x: self.restaurer_ecran_et_accueil())
-        with btn_retour.canvas.before:
-            Color(0, 0, 0, 0.3)
-            btn_retour.ombre = RoundedRectangle(pos=(btn_retour.x + dp(17), btn_retour.y - dp(17)), size=btn_retour.size, radius=[dp(27)])
-            Color(0.75, 0.2, 0.2, 1)
-            btn_retour.fond = RoundedRectangle(pos=btn_retour.pos, size=btn_retour.size, radius=[dp(27)])
-            btn_retour.bind(pos=lambda inst, val: setattr(inst.fond, 'pos', val) or setattr(inst.ombre, 'pos', (val[0] + dp(3), val[1] - dp(3))))
-            btn_retour.bind(size=lambda inst, val: setattr(inst.fond, 'size', val) or setattr(inst.ombre, 'size', val))
-
-        layout_3_boutons.add_widget(btn_stats)
-        layout_3_boutons.add_widget(btn_revanche)
-        layout_3_boutons.add_widget(btn_retour)
-
-        racine_resume.add_widget(layout_3_boutons)
-        self.scroll_texte.add_widget(racine_resume)
-
     def restaurer_ecran_et_accueil(self):
         if hasattr(self, 'scroll_texte') and self.scroll_texte:
             self.scroll_texte.size_hint_y = 0.3
             self.scroll_texte.opacity = 1
-        self.afficher_menu_principal_modes()
-
-    def afficher_popup_statistiques(self, instance):
-        contenu = BoxLayout(orientation='vertical', padding=dp(12), spacing=dp(8))
-
-        popup_stats = Popup(
-            title="Classement & Statistiques",
-            title_align='center',
-            title_size='20sp',
-            content=contenu,
-            size_hint=(0.88, 0.7),
-            auto_dismiss=True
-        )
-
-        joueurs_tries = sorted(self.joueurs_data, key=lambda x: x['score'], reverse=True)
-
-        for index, j in enumerate(joueurs_tries):
-            medaille = ["1ère place", "2ème place", "3ème place", "4ème place"][index]
-            txt_ligne = f"{medaille} : {j['nom']} ({j['classe']}) -> {j['score']} pts"
-
-            card_j = BoxLayout(
-                orientation='horizontal',
-                padding=[dp(8), dp(4), dp(8), dp(4)],
-                size_hint_y=None, height=dp(38)
-            )
-            with card_j.canvas.before:
-                Color(*j['couleur'])
-                card_j.bg = RoundedRectangle(pos=card_j.pos, size=card_j.size, radius=[dp(8)])
-                card_j.bind(pos=lambda inst, val: setattr(inst.bg, 'pos', val))
-                card_j.bind(size=lambda inst, val: setattr(inst.bg, 'size', val))
-
-            lbl_j = Label(
-                text=txt_ligne,
-                font_size='14sp', bold=True,
-                color=(1, 1, 1, 1)
-            )
-            card_j.add_widget(lbl_j)
-            contenu.add_widget(card_j)
-
-        btn_fermer = Button(
-            text="Fermer",
-            font_size='16sp', bold=True,
-            size_hint=(1, None), height=dp(42),
-            background_color=(0, 0, 0, 0)
-        )
-        btn_fermer.bind(on_press=popup_stats.dismiss)
-        with btn_fermer.canvas.before:
-            Color(0, 0, 0, 0.3)
-            btn_fermer.ombre = RoundedRectangle(pos=(btn_fermer.x + dp(17), btn_fermer.y - dp(17)), size=btn_fermer.size, radius=[dp(27)])
-            Color(0.85, 0.2, 0.2, 1)
-            btn_fermer.fond = RoundedRectangle(pos=btn_fermer.pos, size=btn_fermer.size, radius=[dp(27)])
-            btn_fermer.bind(pos=lambda inst, val: setattr(inst.fond, 'pos', val) or setattr(inst.ombre, 'pos', (val[0] + dp(3), val[1] - dp(3))))
-            btn_fermer.bind(size=lambda inst, val: setattr(inst.fond, 'size', val) or setattr(inst.ombre, 'size', val))
-        contenu.add_widget(btn_fermer)
-
-        AndroidMathWebView.masquer_tous()
-        popup_stats.bind(on_dismiss=lambda *a: AndroidMathWebView.afficher_tous())
-        popup_stats.open()
-
-    def afficher_sous_menu_evolution_legacy(self, instance):
-        """Ancien menu Kivy (secours). Le nouveau menu est FonctionsRangs.afficher_sous_menu_evolution."""
-        self.locky_signal("evolution")
-        if self.btn_parametres in self.info_layout.children:
-            self.info_layout.remove_widget(self.btn_parametres)
-
-        self.nettoyer_boutons_bas()
-        self.scroll_texte.size_hint_y = 0.32
-        self.scroll_interaction.size_hint_y = 0.68
-        self.interaction_layout.clear_widgets()
-        self.info_label.text = " Menu Évolution"
-        self.question_label.text = f"Mon cher {self.nom_utilisateur}, bienvenue dans ton espace de suivi.\nSélectionne la section à consulter :"
-
-        btn_profil_rangs = Button(text=" Mon Grade, XP & Rythme Actuel", font_size='22sp', bold=True, background_color=(0, 0, 0, 0), text_size=(1 * Window.width - dp(20), None), halign='center', valign='middle', size_hint_y=None, height=dp(50))
-        btn_profil_rangs.bind(on_press=self.afficher_tableau_de_bord_stats)
-        with btn_profil_rangs.canvas.before:
-            Color(0, 0, 0, 0.3)
-            btn_profil_rangs.ombre = RoundedRectangle(pos=(btn_profil_rangs.x + dp(17), btn_profil_rangs.y - dp(17)), size=btn_profil_rangs.size, radius=[dp(27)])
-            Color(0.14, 0.09, 0.32, 1)
-            btn_profil_rangs.fond = RoundedRectangle(pos=btn_profil_rangs.pos, size=btn_profil_rangs.size, radius=[dp(27)])
-            btn_profil_rangs.bind(pos=lambda inst, val: setattr(inst.fond, 'pos', val) or setattr(inst.ombre, 'pos', (val[0] + dp(3), val[1] - dp(3))))
-            btn_profil_rangs.bind(size=lambda inst, val: setattr(inst.fond, 'size', val) or setattr(inst.ombre, 'size', val))
-
-        btn_liste_grades = Button(text=" Liste Officielle des Rangs", font_size='22sp', bold=True, background_color=(0, 0, 0, 0), text_size=(1 * Window.width - dp(20), None), halign='center', valign='middle', size_hint_y=None, height=dp(50))
-        btn_liste_grades.bind(on_press=self.afficher_liste_complete_des_rangs)
-        with btn_liste_grades.canvas.before:
-            Color(0, 0, 0, 0.3)
-            btn_liste_grades.ombre = RoundedRectangle(pos=(btn_liste_grades.x + dp(17), btn_liste_grades.y - dp(17)), size=btn_liste_grades.size, radius=[dp(27)])
-            Color(0.14, 0.09, 0.32, 1)
-            btn_liste_grades.fond = RoundedRectangle(pos=btn_liste_grades.pos, size=btn_liste_grades.size, radius=[dp(27)])
-            btn_liste_grades.bind(pos=lambda inst, val: setattr(inst.fond, 'pos', val) or setattr(inst.ombre, 'pos', (val[0] + dp(3), val[1] - dp(3))))
-            btn_liste_grades.bind(size=lambda inst, val: setattr(inst.fond, 'size', val) or setattr(inst.ombre, 'size', val))
-
-        btn_modules_maitrise = Button(text=" Maîtrise des Chapitres", font_size='22sp', bold=True, background_color=(0, 0, 0, 0), size_hint_y=None, text_size=(1 * Window.width - dp(20), None), halign='center', valign='middle', height=dp(50))
-        btn_modules_maitrise.bind(on_press=self.afficher_maitrise_des_modules)
-        with btn_modules_maitrise.canvas.before:
-            Color(0, 0, 0, 0.3)
-            btn_modules_maitrise.ombre = RoundedRectangle(pos=(btn_modules_maitrise.x + dp(17), btn_modules_maitrise.y - dp(17)), size=btn_modules_maitrise.size, radius=[dp(27)])
-            Color(0.14, 0.09, 0.32, 1)
-            btn_modules_maitrise.fond = RoundedRectangle(pos=btn_modules_maitrise.pos, size=btn_modules_maitrise.size, radius=[dp(27)])
-            btn_modules_maitrise.bind(pos=lambda inst, val: setattr(inst.fond, 'pos', val) or setattr(inst.ombre, 'pos', (val[0] + dp(3), val[1] - dp(3))))
-            btn_modules_maitrise.bind(size=lambda inst, val: setattr(inst.fond, 'size', val) or setattr(inst.ombre, 'size', val))
-
-        btn_retour = Button(text="« Revenir à l'Accueil", font_size='22sp', bold=True, text_size=(1 * Window.width - dp(20), None), halign='center', valign='middle', background_color=(0, 0, 0, 0), size_hint_y=None, height=dp(50))
-        btn_retour.bind(on_press=lambda x: self.afficher_menu_principal_modes())
-        with btn_retour.canvas.before:
-            Color(0, 0, 0, 0.3)
-            btn_retour.ombre = RoundedRectangle(pos=(btn_retour.x + dp(17), btn_retour.y - dp(17)), size=btn_retour.size, radius=[dp(27)])
-            Color(0.75, 0.2, 0.2, 1)
-            btn_retour.fond = RoundedRectangle(pos=btn_retour.pos, size=btn_retour.size, radius=[dp(27)])
-            btn_retour.bind(pos=lambda inst, val: setattr(inst.fond, 'pos', val) or setattr(inst.ombre, 'pos', (val[0] + dp(3), val[1] - dp(3))))
-            btn_retour.bind(size=lambda inst, val: setattr(inst.fond, 'size', val) or setattr(inst.ombre, 'size', val))
-
-        self.interaction_layout.add_widget(btn_profil_rangs)
-        self.interaction_layout.add_widget(btn_liste_grades)
-        self.interaction_layout.add_widget(btn_modules_maitrise)
-        self.interaction_layout.add_widget(btn_retour)
-
-    def afficher_liste_complete_des_rangs(self, instance):
-        self.nettoyer_boutons_bas()
-        self.interaction_layout.clear_widgets()
-        self.scroll_texte.clear_widgets()
-
-        self.scroll_texte.size_hint_y = 1.0
-        self.scroll_interaction.size_hint_y = None
-        self.scroll_interaction.height = 0
-
-        self.info_label.text = "Hiérarchie des Grades"
-
-        layout_liste_scroll = BoxLayout(
-            orientation='vertical',
-            size_hint=(1, None),
-            spacing=dp(8),
-            padding=dp(15)
-        )
-        layout_liste_scroll.bind(
-            minimum_height=layout_liste_scroll.setter('height')
-        )
-
-        lbl_intro = Label(
-            text="Hiérarchie dynamique indexée sur les bonus de paliers (+5% RP requis par couleur) :",
-            font_size='18sp',
-            color=(0.8, 0.8, 0.8, 1),
-            size_hint=(1, None),
-            height=dp(50)
-        )
-        lbl_intro.bind(width=lambda inst, val: setattr(inst, 'text_size', (val - 10, None)))
-        layout_liste_scroll.add_widget(lbl_intro)
-        self.scroll_texte.add_widget(layout_liste_scroll)
-
-        for rg in self.LISTE_RANGS:
-            layout_rang = BoxLayout(
-                orientation='horizontal',
-                size_hint_y=None,
-                height=dp(30),
-                spacing=dp(8),
-                padding=[dp(10), dp(2)]
-            )
-
-            img_rang = Image(
-                source=icone('synchronisation'),
-                size_hint=(None, None),
-                size=(dp(24), dp(24))
-            )
-
-            lbl_rg = Label(
-                text=f"• {rg}",
-                font_size='20sp',
-                halign='left',
-                size_hint=(1, None),
-                height=dp(55),
-                valign='middle'
-            )
-            lbl_rg.bind(width=lambda inst, val: setattr(inst, 'text_size', (val - 20, None)))
-
-            layout_rang.add_widget(img_rang)
-            layout_rang.add_widget(lbl_rg)
-
-            layout_liste_scroll.add_widget(layout_rang)
-
-        self.btn_retour_isole.text = "« Retour Évolution"
-        self._lier_retour_isole(self.restaurer_ecran_initial_apres_stats)
-        self.main_layout.add_widget(self.btn_retour_isole)
-
-    def afficher_maitrise_des_modules(self, instance):
-        self.nettoyer_boutons_bas()
-        self.interaction_layout.clear_widgets()
-        self.scroll_texte.clear_widgets()
-
-        self.scroll_texte.size_hint_y = 1.0
-        self.scroll_interaction.size_hint_y = None
-        self.scroll_interaction.height = 0
-
-        self.info_label.text = "Maîtrise des Chapitres"
-
-        layout_modules_scroll = BoxLayout(orientation='vertical', size_hint=(1, None), spacing=dp(8), padding=dp(15))
-        layout_modules_scroll.bind(minimum_height=layout_modules_scroll.setter('height'))
-
-        lbl_titre = Label(text="Suivi complet par module officiel :", font_size='20sp', bold=True, size_hint=(1, None), height=dp(55), color=(0.9, 0.9, 0.9, 1))
-        layout_modules_scroll.add_widget(lbl_titre)
-
-        aucun_suivi = True
-        for chap, valeurs in self.stats_chapitres.items():
-            reussites, total = valeurs[0], valeurs[1]
-            if total > 0:
-                aucun_suivi = False
-                taux = (reussites / total) * 100
-                box_item = BoxLayout(orientation='vertical', size_hint_y=None, height=dp(100), spacing=dp(5))
-                lbl_item = Label(text=f"• {chap} : {reussites}/{total} Corrects", font_size='18sp', halign='left')
-                lbl_item.bind(width=lambda inst, val: setattr(inst, 'text_size', (val - 10, None)))
-                pb = ProgressBar(max=100, value=taux, size_hint=(1, None), height=dp(25))
-                box_item.add_widget(lbl_item)
-                box_item.add_widget(pb)
-                layout_modules_scroll.add_widget(box_item)
-
-        if aucun_suivi:
-            lbl_vide = Label(text="Aucune statistique enregistrée pour le moment.\nCommence une partie !", font_size='20sp', halign='center', size_hint=(1, None), height=dp(150), color=(0.6, 0.6, 0.6, 1))
-            layout_modules_scroll.add_widget(lbl_vide)
-
-        self.scroll_texte.add_widget(layout_modules_scroll)
-
-        self.btn_retour_isole.text = "« Retour Évolution"
-        self._lier_retour_isole(self.restaurer_ecran_initial_apres_stats)
-        self.main_layout.add_widget(self.btn_retour_isole)
-
-    def afficher_interface_avis_general(self, instance):
-        if self.btn_parametres in self.info_layout.children:
-            self.info_layout.remove_widget(self.btn_parametres)
-
-        self.nettoyer_boutons_bas()
-        self.interaction_layout.clear_widgets()
-        self.scroll_texte.size_hint_y = 0.22
-        self.scroll_interaction.size_hint_y = 0.78
-        self.info_label.text = "Retour Développeur"
-        self.question_label.text = f"Mon cher ami {self.nom_utilisateur}, dis-moi ce que je devrais modifier ou ajouter dans mon application, et laisse ton numéro WhatsApp pour plus de communication, merci :"
-
-        self.input_avis_global = TextInput(hint_text="Écris tes remarques ici...", background_color=(0.6, 0, 0.9, 0.8), multiline=True, size_hint_y=None, height=dp(300), font_size='18sp')
-        self.input_whatsapp_global = TextInput(hint_text="Ton numéro WhatsApp (Optionnel)...", multiline=False, background_color=(0.6, 0, 0.9, 0.8), size_hint_y=None, height=dp(100), font_size='18sp')
-
-        btn_box = BoxLayout(orientation='horizontal', size_hint_y=None, height=dp(50), spacing=dp(15))
-        btn_annuler = Button(text="Annuler", text_size=(1 * Window.width - dp(20), None), halign='center', valign='middle', background_color=(0, 0, 0, 0), font_size='22sp', bold=True)
-        btn_annuler.bind(on_press=lambda x: self.afficher_menu_principal_modes())
-        with btn_annuler.canvas.before:
-            Color(0, 0, 0, 0.3)
-            btn_annuler.ombre = RoundedRectangle(pos=(btn_annuler.x + dp(17), btn_annuler.y - dp(17)), size=btn_annuler.size, radius=[dp(27)])
-            Color(0.75, 0.2, 0.2, 1)
-            btn_annuler.fond = RoundedRectangle(pos=btn_annuler.pos, size=btn_annuler.size, radius=[dp(27)])
-            btn_annuler.bind(pos=lambda inst, val: setattr(inst.fond, 'pos', val) or setattr(inst.ombre, 'pos', (val[0] + dp(3), val[1] - dp(3))))
-            btn_annuler.bind(size=lambda inst, val: setattr(inst.fond, 'size', val) or setattr(inst.ombre, 'size', val))
-
-        btn_envoyer = Button(text="Envoyer l'avis", text_size=(1 * Window.width - dp(20), None), halign='center', valign='middle', background_color=(0, 0, 0, 0), font_size='22sp', bold=True)
-        btn_envoyer.bind(on_press=self.preparer_avis_general_local)
-        with btn_envoyer.canvas.before:
-            Color(0, 0, 0, 0.3)
-            btn_envoyer.ombre = RoundedRectangle(pos=(btn_envoyer.x + dp(17), btn_envoyer.y - dp(17)), size=btn_envoyer.size, radius=[dp(27)])
-            Color(0.2, 0.7, 0.4, 1)
-            btn_envoyer.fond = RoundedRectangle(pos=btn_envoyer.pos, size=btn_envoyer.size, radius=[dp(27)])
-            btn_envoyer.bind(pos=lambda inst, val: setattr(inst.fond, 'pos', val) or setattr(inst.ombre, 'pos', (val[0] + dp(3), val[1] - dp(3))))
-            btn_envoyer.bind(size=lambda inst, val: setattr(inst.fond, 'size', val) or setattr(inst.ombre, 'size', val))
-
-        btn_box.add_widget(btn_annuler)
-        btn_box.add_widget(btn_envoyer)
-
-        self.interaction_layout.add_widget(self.input_avis_global)
-        self.interaction_layout.add_widget(self.input_whatsapp_global)
-        self.interaction_layout.add_widget(btn_box)
-
-    def preparer_avis_general_local(self, instance):
-        texte_saisi = self.input_avis_global.text.strip()
-        num_wa = self.input_whatsapp_global.text.strip()
-        if texte_saisi:
-            message_formate = f"[AVIS GÉNÉRAL ACCUEIL] [WhatsApp: {num_wa}] -> {texte_saisi}"
-
-            avis_dict = {
-                "user": self.nom_utilisateur,
-                "msg": message_formate
-            }
-            self.file_attente_avis.append(avis_dict)
-            self.sauvegarder_donnees_locales()
-
-            self.tenter_synchronisation_file_attente(0)
-
         self.afficher_menu_principal_modes()
 
     def selectionner_mode(self, mode):
@@ -2974,80 +1195,11 @@ body {{ margin: 0; padding: 12px; font-family: sans-serif; font-size: 19px; line
         self.afficher_menu_niveaux()
 
     def afficher_menu_niveaux(self):
-        if self.page_niveaux():
-            return
-        if self.btn_parametres in self.info_layout.children:
-            self.info_layout.remove_widget(self.btn_parametres)
-
-        self.interaction_layout.clear_widgets()
-        self.scroll_texte.size_hint_y = 0.32
-        self.scroll_interaction.size_hint_y = 0.68
-        self.info_label.text = f"Mode : {self.mode_jeu}\nChoix du Cycle"
-        self.question_label.text = "Sélectionne ta catégorie d'étude :"
-
-        niveaux = {
-            "Cycle Collège (6ème à 3ème)": ["6ème", "5ème", "4ème", "3ème"],
-            "Cycle Lycée (2nde à Terminale)": ["2nde", "1ére", "Terminale"],
-            " Université (Comores MPC)": ["1ére année", "2éme année"]
-        }
-
-        for nv in niveaux.keys():
-            btn = Button(text=nv, font_size='22sp', background_color=(0, 0, 0, 0), size_hint_y=None, height=dp(50))
-            btn.bind(on_press=lambda inst, n=nv, list_cl=niveaux[nv]: self.afficher_menu_classes(n, list_cl))
-            with btn.canvas.before:
-                Color(0, 0, 0, 0.3)
-                btn.ombre = RoundedRectangle(pos=(btn.x + dp(17), btn.y - dp(17)), size=btn.size, radius=[dp(27)])
-                Color(0.14, 0.09, 0.32, 1)
-                btn.fond = RoundedRectangle(pos=btn.pos, size=btn.size, radius=[dp(27)])
-                btn.bind(pos=lambda inst, val: setattr(inst.fond, 'pos', val) or setattr(inst.ombre, 'pos', (val[0] + dp(3), val[1] - dp(3))))
-                btn.bind(size=lambda inst, val: setattr(inst.fond, 'size', val) or setattr(inst.ombre, 'size', val))
-            self.interaction_layout.add_widget(btn)
-
-        btn_retour = Button(text="« Revenir à l'Accueil", size_hint_y=None, text_size=(1 * Window.width - dp(20), None), halign='center', valign='middle', height=dp(50), font_size='22sp', bold=True, background_color=(0, 0, 0, 0))
-        btn_retour.bind(on_press=lambda x: self.afficher_menu_principal_modes())
-        with btn_retour.canvas.before:
-            Color(0, 0, 0, 0.3)
-            btn_retour.ombre = RoundedRectangle(pos=(btn_retour.x + dp(17), btn_retour.y - dp(17)), size=btn_retour.size, radius=[dp(27)])
-            Color(0.75, 0.2, 0.2, 1)
-            btn_retour.fond = RoundedRectangle(pos=btn_retour.pos, size=btn_retour.size, radius=[dp(27)])
-            btn_retour.bind(pos=lambda inst, val: setattr(inst.fond, 'pos', val) or setattr(inst.ombre, 'pos', (val[0] + dp(3), val[1] - dp(3))))
-            btn_retour.bind(size=lambda inst, val: setattr(inst.fond, 'size', val) or setattr(inst.ombre, 'size', val))
-        self.interaction_layout.add_widget(btn_retour)
+        self.page_niveaux()
 
     def afficher_menu_classes(self, niveau, list_cl):
         self.locky_signal("choix_classe")
-        if self.page_classes(niveau, list_cl):
-            return
-        if self.btn_parametres in self.info_layout.children:
-            self.info_layout.remove_widget(self.btn_parametres)
-
-        self.interaction_layout.clear_widgets()
-        self.scroll_texte.size_hint_y = 0.32
-        self.scroll_interaction.size_hint_y = 0.68
-        self.question_label.text = f"Sélectionne la classe pour charger le programme associé :"
-
-        for cl in list_cl:
-            btn = Button(text=cl, font_size='22sp', background_color=(0, 0, 0, 0), size_hint_y=None, text_size=(1 * Window.width - dp(20), None), halign='center', valign='middle', height=dp(50))
-            btn.bind(on_press=self.initialiser_session_classe)
-            with btn.canvas.before:
-                Color(0, 0, 0, 0.3)
-                btn.ombre = RoundedRectangle(pos=(btn.x + dp(17), btn.y - dp(17)), size=btn.size, radius=[dp(27)])
-                Color(0.14, 0.09, 0.32, 1)
-                btn.fond = RoundedRectangle(pos=btn.pos, size=btn.size, radius=[dp(27)])
-                btn.bind(pos=lambda inst, val: setattr(inst.fond, 'pos', val) or setattr(inst.ombre, 'pos', (val[0] + dp(3), val[1] - dp(3))))
-                btn.bind(size=lambda inst, val: setattr(inst.fond, 'size', val) or setattr(inst.ombre, 'size', val))
-            self.interaction_layout.add_widget(btn)
-
-        btn_retour = Button(text="« Étape Précédente", size_hint_y=None, text_size=(1 * Window.width - dp(20), None), halign='center', valign='middle', height=dp(50), font_size='22sp', bold=True, background_color=(0, 0, 0, 0))
-        btn_retour.bind(on_press=lambda x: self.afficher_menu_niveaux())
-        with btn_retour.canvas.before:
-            Color(0, 0, 0, 0.3)
-            btn_retour.ombre = RoundedRectangle(pos=(btn_retour.x + dp(17), btn_retour.y - dp(17)), size=btn_retour.size, radius=[dp(27)])
-            Color(0.75, 0.2, 0.2, 1)
-            btn_retour.fond = RoundedRectangle(pos=btn_retour.pos, size=btn_retour.size, radius=[dp(27)])
-            btn_retour.bind(pos=lambda inst, val: setattr(inst.fond, 'pos', val) or setattr(inst.ombre, 'pos', (val[0] + dp(3), val[1] - dp(3))))
-            btn_retour.bind(size=lambda inst, val: setattr(inst.fond, 'size', val) or setattr(inst.ombre, 'size', val))
-        self.interaction_layout.add_widget(btn_retour)
+        self.page_classes(niveau, list_cl)
 
     def initialiser_session_classe(self, instance):
         self.classe_actuelle = instance.text
@@ -3185,132 +1337,6 @@ body {{ margin: 0; padding: 12px; font-family: sans-serif; font-size: 19px; line
 
         self.sauvegarder_donnees_locales()
 
-    def afficher_tableau_de_bord_stats(self, instance):
-        self.locky_signal("stats")
-        self.arreter_chrono()
-        self.nettoyer_boutons_bas()
-        self.interaction_layout.clear_widgets()
-        self.scroll_texte.clear_widgets()
-
-        self.scroll_texte.size_hint_y = 1.0
-        self.scroll_interaction.size_hint_y = None
-        self.scroll_interaction.height = 0
-
-        self.info_label.text = f" Profil de Compétition"
-        self.chrono_label.text = ""
-
-        layout_stats_scroll = BoxLayout(orientation='vertical', size_hint=(1, None), spacing=dp(20), padding=dp(15))
-        layout_stats_scroll.bind(minimum_height=layout_stats_scroll.setter('height'))
-
-        rang_actuel, rp_courant, seuil_requis, _ = self.determiner_rang_et_details()
-        lbl_rang_titre = Label(text=f"GRADE DE SAISON : {rang_actuel}\n SCORE DE RANG : {self.points_de_rang} PR",
-                               font_size='22sp', bold=True, size_hint=(1, None), height=dp(100), halign='center', color=(1, 0.84, 0, 1))
-        lbl_rang_titre.bind(width=lambda inst, val: setattr(inst, 'text_size', (val - 10, None)))
-        layout_stats_scroll.add_widget(lbl_rang_titre)
-
-        jauge_interactive = BoxLayout(size_hint=(1, None), height=dp(60))
-        with jauge_interactive.canvas.before:
-            Color(0.2, 0.2, 0.25, 1)
-            self.bg_bar = Rectangle(pos=(jauge_interactive.pos[0] + 20, jauge_interactive.pos[1] + 10), size=(jauge_interactive.size[0] - 40, 40))
-            Color(1, 0.45, 0, 1)
-            ratio_f = min(1.0, float(rp_courant) / float(seuil_requis))
-            largeur_remplissage = (jauge_interactive.size[0] - 40) * ratio_f
-            self.fill_bar = Rectangle(pos=(jauge_interactive.pos[0] + 20, jauge_interactive.pos[1] + 10), size=(largeur_remplissage, 40))
-
-        def rafraichir_jauge(inst, val):
-            _, r_c, s_r, _ = self.determiner_rang_et_details()
-            self.bg_bar.pos = (inst.pos[0] + 20, inst.pos[1] + 10)
-            self.bg_bar.size = (inst.size[0] - 40, 40)
-            self.fill_bar.pos = (inst.pos[0] + 20, inst.pos[1] + 10)
-            rat = min(1.0, float(r_c) / float(s_r))
-            self.fill_bar.size = ((inst.size[0] - 40) * rat, 40)
-
-        jauge_interactive.bind(pos=rafraichir_jauge, size=rafraichir_jauge)
-
-        lbl_points_restants = Label(text=f" {seuil_requis - rp_courant} PR avant le prochain Échelon !", font_size='18sp', color=(0.2, 0.8, 1, 1), size_hint=(1, None), height=dp(45))
-        layout_stats_scroll.add_widget(jauge_interactive)
-        layout_stats_scroll.add_widget(lbl_points_restants)
-
-        xp_requis = self.niveau_profil * 50
-        box_xp = BoxLayout(orientation='vertical', size_hint=(1, None), height=dp(100), spacing=dp(8))
-        lbl_xp = Label(text=f"Niveau du Profil : Lvl {self.niveau_profil} ({self.xp} / {xp_requis} XP)", font_size='18sp', bold=True)
-        pb_xp = ProgressBar(max=xp_requis, value=self.xp, size_hint_y=None, height=25)
-        box_xp.add_widget(lbl_xp)
-        box_xp.add_widget(pb_xp)
-        layout_stats_scroll.add_widget(box_xp)
-
-        lbl_analyse_vitesse = Label(size_hint_y=None, font_size='18sp', bold=True, halign='center')
-        lbl_analyse_vitesse.bind(width=lambda inst, val: setattr(inst, 'text_size', (val - 10, None)))
-        lbl_analyse_vitesse.bind(texture_size=lambda inst, size: setattr(inst, 'height', max(size[1] + 30, 100)))
-
-        if len(self.historique_scores) < 2:
-            lbl_analyse_vitesse.text = "ANALYSE : En attente d'enseignements.\nEnchaîne des sessions de quiz pour tracer ta courbe !"
-            lbl_analyse_vitesse.color = (0.7, 0.7, 0.7, 1)
-        else:
-            derniers = self.historique_scores[-5:]
-            if all(derniers[i] < derniers[i+1] for i in range(len(derniers)-1)):
-                lbl_analyse_vitesse.text = " RYTHME : ÉVOLUTION GÉOMÉTRIQUE !\nTu massacres le classement. Tes performances augmentent de façon fulgurante."
-                lbl_analyse_vitesse.color = (0.3, 0.9, 0.5, 1)
-            elif all(derniers[i] > derniers[i+1] for i in range(len(derniers)-1)):
-                lbl_analyse_vitesse.text = "SÉRIE DE DÉFAITES : CHUTE DE SÉCURITÉ !\nAttention , tu perds des points de rang. Révise tes fiches."
-                lbl_analyse_vitesse.color = (1, 0.3, 0.3, 1)
-            else:
-                lbl_analyse_vitesse.text = "TRAJECTOIRE : CONSTANTE ET STABLE.\nTon niveau actuel est parfaitement ancré."
-                lbl_analyse_vitesse.color = (0.2, 0.6, 1, 1)
-        layout_stats_scroll.add_widget(lbl_analyse_vitesse)
-
-        btn_regles_rang = Button(text="ℹ Comment fonctionne le système de Rang ?", size_hint=(1, None), height=dp(50), background_color=(0, 0, 0, 0), font_size='18sp')
-        btn_regles_rang.bind(on_press=self.afficher_explication_rangs_pop)
-        with btn_regles_rang.canvas.before:
-            Color(0, 0, 0, 0.3)
-            btn_regles_rang.ombre = RoundedRectangle(pos=(btn_regles_rang.x + dp(17), btn_regles_rang.y - dp(17)), size=btn_regles_rang.size, radius=[dp(27)])
-            Color(0.14, 0.09, 0.32, 1)
-            btn_regles_rang.fond = RoundedRectangle(pos=btn_regles_rang.pos, size=btn_regles_rang.size, radius=[dp(27)])
-            btn_regles_rang.bind(pos=lambda inst, val: setattr(inst.fond, 'pos', val) or setattr(inst.ombre, 'pos', (val[0] + dp(3), val[1] - dp(3))))
-            btn_regles_rang.bind(size=lambda inst, val: setattr(inst.fond, 'size', val) or setattr(inst.ombre, 'size', val))
-        layout_stats_scroll.add_widget(btn_regles_rang)
-
-        self.scroll_texte.add_widget(layout_stats_scroll)
-
-        self.btn_retour_isole.text = "« Retour Évolution"
-        self._lier_retour_isole(self.restaurer_ecran_initial_apres_stats)
-        self.main_layout.add_widget(self.btn_retour_isole)
-
-    def afficher_explication_rangs_pop(self, instance):
-        self.nettoyer_boutons_bas()
-        self.scroll_texte.clear_widgets()
-
-        self.scroll_texte.size_hint_y = 1.0
-        self.scroll_interaction.size_hint_y = None
-        self.scroll_interaction.height = 0
-
-        texte_explicatif = (
-            "SYSTÈME DE RANGS MATH QUIZ COMORES\n\n"
-            "Chaque tranche de points de Compétition (PR) requis augmente de +5% à chaque changement global de couleur de grade.\n\n"
-            "COMMENT GAGNER DES POINTS ?\n"
-            "1. Répondre correctement et rapidement en Entraînement (+2 PR).\n"
-            "2. Enchaîner les victoires (Combo) augmente tes gains.\n"
-            "3. Décrocher une excellente moyenne en Examen Blanc (+6 PR).\n\n"
-            "ATTENTION : Une mauvaise réponse ou un chrono expiré te fait perdre des points (-3 PR) !"
-        )
-        lbl_info = Label(text=texte_explicatif, font_size='18sp', size_hint_y=None, halign='left', valign='top')
-        lbl_info.bind(width=lambda inst, val: setattr(inst, 'text_size', (val - 20, None)))
-        lbl_info.bind(texture_size=lambda inst, size: setattr(inst, 'height', max(size[1] + 60, 500)))
-        self.scroll_texte.add_widget(lbl_info)
-
-        self.btn_retour_isole.text = "« Retour Évolution"
-        self._lier_retour_isole(self.restaurer_ecran_initial_apres_stats)
-        self.main_layout.add_widget(self.btn_retour_isole)
-
-    def restaurer_ecran_initial_apres_stats(self, instance):
-        self.scroll_texte.clear_widgets()
-        self.scroll_texte.add_widget(self.question_label)
-
-        self.scroll_texte.size_hint_y = 0.32
-        self.scroll_interaction.size_hint_y = 0.68
-
-        self.afficher_sous_menu_evolution(None)
-
     def generer_question_dynamique(self):
         if self.btn_parametres in self.info_layout.children:
             self.info_layout.remove_widget(self.btn_parametres)
@@ -3406,56 +1432,29 @@ body {{ margin: 0; padding: 12px; font-family: sans-serif; font-size: 19px; line
         btn_quitter.bind(on_press=self.quitter_action)
         btn_avis = Button(text="Un doute ?", halign='center', valign='middle', background_color=(0.831, 0.682, 0.216, 1),
                           font_size='16sp', bold=True)
-        btn_avis.bind(on_press=lambda x: self.ouvrir_popup_avis())
+        btn_avis.bind(on_press=lambda x: self.page_doute())
         btn_suivant = Button(text="Continuer »", halign='center', valign='middle', background_color=(0.2, 0.7, 0.4, 1),
                              font_size='16sp', bold=True)
         btn_suivant.bind(on_press=lambda x: self.generer_question_dynamique())
         for b in (btn_quitter, btn_avis, btn_suivant):
             barre.add_widget(b)
 
-    def ouvrir_popup_avis(self):
-        contenu = BoxLayout(orientation='vertical', padding=dp(10), spacing=dp(8))
-        contenu.add_widget(etiquette("C'est encore flou ? Écris-nous ci-dessous :", taille="16sp"))
-        self.input_avis_texte = TextInput(hint_text="Précise ta difficulté ici...", multiline=True, background_color=(0.6, 0, 0.9, 0.8), font_size='18sp')
-        self.input_whatsapp_tek = TextInput(hint_text="Ton numéro WhatsApp...", multiline=False, size_hint=(1, None), height=dp(44), background_color=(0.6, 0, 0.9, 0.8), font_size='18sp')
-        contenu.add_widget(self.input_avis_texte)
-        contenu.add_widget(self.input_whatsapp_tek)
-        self.feedback_layout = BoxLayout(orientation='horizontal', size_hint=(1, None), height=dp(46), spacing=dp(6))
-        for diff in ["Simple", "Abordable", "Moyen", "Complexe"]:
-            btn_diff = Button(text=diff, font_size='14sp', bold=True, background_color=(0.831, 0.682, 0.216, 1))
-            btn_diff.bind(on_press=lambda inst, df=diff: self.preparer_retours_developpeur_local(df))
-            self.feedback_layout.add_widget(btn_diff)
-        contenu.add_widget(self.feedback_layout)
-        popup = self._popup("Ton avis", contenu, (0.95, 0.8))
-        btn_fermer = Button(text="Fermer", size_hint=(1, None), height=dp(46), bold=True, background_color=(0.75, 0.2, 0.2, 1))
-        btn_fermer.bind(on_press=popup.dismiss)
-        contenu.add_widget(btn_fermer)
-        popup.open()
-
-    def preparer_retours_developpeur_local(self, evaluation):
-        texte_saisi = ""
-        whatsapp_saisi = ""
-        if hasattr(self, 'input_avis_texte') and self.input_avis_texte.text.strip():
-            texte_saisi = self.input_avis_texte.text.strip()
-        if hasattr(self, 'input_whatsapp_tek') and self.input_whatsapp_tek.text.strip():
-            whatsapp_saisi = self.input_whatsapp_tek.text.strip()
-
-        texte_avis_complet = f"[Eval: {evaluation}] [WhatsApp: {whatsapp_saisi}] [Difficulté: {texte_saisi}] [Question: {self.question_generee_ia}]"
-
-        avis_dict = {
-            "user": self.nom_utilisateur,
-            "msg": texte_avis_complet
-        }
-        self.file_attente_avis.append(avis_dict)
-        self.sauvegarder_donnees_locales()
-
-        self.tenter_synchronisation_file_attente(0)
-
-        self.feedback_layout.disabled = True
-        if hasattr(self, 'input_avis_texte'):
-            self.input_avis_texte.disabled = True
-        if hasattr(self, 'input_whatsapp_tek'):
-            self.input_whatsapp_tek.disabled = True
+    def page_doute(self):
+        """« Un doute ? » : formulaire d'avis (page) au lieu de la fenêtre Kivy."""
+        def envoyer(d):
+            texte, wa, ev = (d.get("texte") or "").strip(), (d.get("wa") or "").strip(), d.get("ev") or "Moyen"
+            self.file_attente_avis.append({"user": self.nom_utilisateur,
+                                           "msg": f"[Eval: {ev}] [WhatsApp: {wa}] [Difficulté: {texte}] [Question: {self.question_generee_ia}]"})
+            self.sauvegarder_donnees_locales()
+            self.tenter_synchronisation_file_attente(0)
+            self.toast("Merci ! Ton avis est envoyé ✔")
+            self.page_fermer()
+        self.page_menu("Un doute ?", "C'est encore flou ? Écris-nous ci-dessous.",
+                       form={"champs": [{"id": "texte", "l": "Précise ta difficulté", "t": "area", "ph": "Précise ta difficulté ici..."},
+                                        {"id": "wa", "l": "Ton numéro WhatsApp (facultatif)", "ph": "+269 ...", "inp": "tel", "max": 20},
+                                        {"id": "ev", "l": "Difficulté ressentie", "t": "select", "opts": ["Simple", "Abordable", "Moyen", "Complexe"], "v": "Moyen"}],
+                             "boutons": [{"k": "go", "l": "ENVOYER", "c": "ok"}, {"k": "non", "l": "FERMER", "c": "lien"}]},
+                       form_cb={"go": envoyer, "non": lambda d: self.page_fermer()}, racine=True, retour=self.page_fermer, dock=False)
 
     def tenter_synchronisation_file_attente(self, dt):
         if not self.file_attente_avis:
@@ -3612,265 +1611,14 @@ body {{ margin: 0; padding: 12px; font-family: sans-serif; font-size: 19px; line
         self.interaction_layout.add_widget(zone)
 
     def afficher_menu_ia_parametres(self, instance):
-        if self.page_ia_classes():
-            return
-        if hasattr(self, 'info_layout') and hasattr(self, 'btn_parametres'):
-            if self.btn_parametres in self.info_layout.children:
-                self.info_layout.remove_widget(self.btn_parametres)
-
-        self.nettoyer_boutons_bas()
-        self.scroll_texte.size_hint_y = 0.2
-        self.scroll_interaction.size_hint_y = 0.8
-        self.interaction_layout.clear_widgets()
-
-        self.info_label.text = "Assistant IA - Étape 1"
-        self.question_label.text = f"Salut {getattr(self, 'nom_utilisateur', 'Élève')}, sélectionne d'abord ta classe :"
-
-        classes_disponibles = ["6ème", "5ème", "4ème", "3ème", "2nde", "1ére", "Terminale", "1ére année", "2éme année"]
-        for c in classes_disponibles:
-            btn = Button(
-                text=f"Classe : {c}",
-                font_size='18sp',
-                bold=True,
-                text_size=(1 * Window.width - dp(20), None),
-                halign='center',
-                valign='middle',
-                background_color=(0, 0, 0, 0),
-                size_hint_y=None,
-                height=dp(50)
-            )
-            btn.bind(on_press=lambda instance, c_val=c: self.enregistrer_et_continuer(c_val))
-            self.interaction_layout.add_widget(btn)
-            with btn.canvas.before:
-                Color(0, 0, 0, 0.3)
-                btn.ombre = RoundedRectangle(pos=(btn.x + dp(17), btn.y - dp(17)), size=btn.size, radius=[dp(27)])
-                Color(0.14, 0.09, 0.32, 1)
-                btn.fond = RoundedRectangle(pos=btn.pos, size=btn.size, radius=[dp(27)])
-                btn.bind(pos=lambda inst, val: setattr(inst.fond, 'pos', val) or setattr(inst.ombre, 'pos', (val[0] + dp(3), val[1] - dp(3))))
-                btn.bind(size=lambda inst, val: setattr(inst.fond, 'size', val) or setattr(inst.ombre, 'size', val))
-
-        btn_retour = Button(
-            text="« Retour au menu",
-            font_size='18sp',
-            bold=True,
-            text_size=(1 * Window.width - dp(20), None),
-            halign='center',
-            valign='middle',
-            background_color=(0, 0, 0, 0),
-            size_hint_y=None,
-            height=dp(50)
-        )
-        btn_retour.bind(on_press=lambda x: self.afficher_menu_principal_modes())
-        self.interaction_layout.add_widget(btn_retour)
-        with btn_retour.canvas.before:
-            Color(0, 0, 0, 0.3)
-            btn_retour.ombre = RoundedRectangle(pos=(btn_retour.x + dp(17), btn_retour.y - dp(17)), size=btn_retour.size, radius=[dp(27)])
-            Color(0.75, 0.2, 0.2, 1)
-            btn_retour.fond = RoundedRectangle(pos=btn_retour.pos, size=btn_retour.size, radius=[dp(27)])
-            btn_retour.bind(pos=lambda inst, val: setattr(inst.fond, 'pos', val) or setattr(inst.ombre, 'pos', (val[0] + dp(3), val[1] - dp(3))))
-            btn_retour.bind(size=lambda inst, val: setattr(inst.fond, 'size', val) or setattr(inst.ombre, 'size', val))
-
-        if getattr(self, 'btn_menu_ia', None) is not None and self.btn_menu_ia.parent:
-            self.btn_menu_ia.parent.remove_widget(self.btn_menu_ia)
-        self.btn_menu_ia = self.creer_icone_ia(self.ouvrir_panneau_menu_ia)
-        self.info_layout.add_widget(self.btn_menu_ia)      # dans l'en-tête : plus de chevauchement avec la bannière réseau
+        self.page_ia_classes()
 
     def enregistrer_et_continuer(self, classe_choisie):
         self.classe_choisie = classe_choisie
         self.etape_selection_mode(classe_choisie)
 
-    def ouvrir_panneau_menu_ia(self, instance):
-        self.locky_signal("ia")
-        if self.page_menu_ia():
-            return
-        if hasattr(self, 'layout_panneau_menu') and self.layout_panneau_menu in self.root_layout.children:
-            return
-        self.layout_panneau_menu = FloatLayout()
-
-        with self.layout_panneau_menu.canvas.before:
-            Color(0, 0, 0, 0.98)
-            self.rect_panneau = Rectangle(size=(Window.width * 0.5, Window.height), pos=(0, 0))
-
-        lbl_titre_menu = Label(
-            text="MENU RAPIDE",
-            font_size='18sp',
-            text_size=(0.5 * Window.width - dp(20), None),
-            halign='center',
-            valign='middle',
-            bold=True,
-            size_hint=(0.5, None),
-            height=dp(50),
-            pos_hint={'top': 0.9, 'x': 0}
-        )
-        self.layout_panneau_menu.add_widget(lbl_titre_menu)
-
-        btn_requete_libre = Button(
-            text="Requête & Idée personnelle",
-            font_size='18sp',
-            bold=True,
-            text_size=(0.4 * Window.width - dp(20), None),
-            halign='center',
-            valign='middle',
-            size_hint=(0.4, None),
-            height=dp(50),
-            pos_hint={'center_x': 0.25, 'top': 0.63},
-            background_color=(0, 0, 0, 0)
-        )
-        btn_requete_libre.bind(on_press=lambda x: [self.fermer_panneau_menu_ia(None), self.afficher_formulaire_requete_libre(None)])
-        self.layout_panneau_menu.add_widget(btn_requete_libre)
-        with btn_requete_libre.canvas.before:
-            Color(0, 0, 0, 0.3)
-            btn_requete_libre.ombre = RoundedRectangle(pos=(btn_requete_libre.x + dp(17), btn_requete_libre.y - dp(17)), size=btn_requete_libre.size, radius=[dp(27)])
-            Color(0.831, 0.682, 0.216, 1)
-            btn_requete_libre.fond = RoundedRectangle(pos=btn_requete_libre.pos, size=btn_requete_libre.size, radius=[dp(27)])
-            btn_requete_libre.bind(pos=lambda inst, val: setattr(inst.fond, 'pos', val) or setattr(inst.ombre, 'pos', (val[0] + dp(3), val[1] - dp(3))))
-            btn_requete_libre.bind(size=lambda inst, val: setattr(inst.fond, 'size', val) or setattr(inst.ombre, 'size', val))
-
-        btn_accueil = Button(
-            text=" Accueil",
-            font_size='18sp',
-            text_size=(0.4 * Window.width - dp(20), None),
-            halign='center',
-            valign='middle',
-            bold=True,
-            size_hint=(0.4, None),
-            height=dp(50),
-            pos_hint={'center_x': 0.25, 'top': 0.75},
-            background_color=(0, 0, 0, 0)
-        )
-        btn_accueil.bind(on_press=lambda x: [self.fermer_panneau_menu_ia(None), self.afficher_menu_principal_modes()])
-        self.layout_panneau_menu.add_widget(btn_accueil)
-        with btn_accueil.canvas.before:
-            Color(0, 0, 0, 0.3)
-            btn_accueil.ombre = RoundedRectangle(pos=(btn_accueil.x + dp(17), btn_accueil.y - dp(17)), size=btn_accueil.size, radius=[dp(27)])
-            Color(0.2, 0.7, 0.4, 1)
-            btn_accueil.fond = RoundedRectangle(pos=btn_accueil.pos, size=btn_accueil.size, radius=[dp(27)])
-            btn_accueil.bind(pos=lambda inst, val: setattr(inst.fond, 'pos', val) or setattr(inst.ombre, 'pos', (val[0] + dp(3), val[1] - dp(3))))
-            btn_accueil.bind(size=lambda inst, val: setattr(inst.fond, 'size', val) or setattr(inst.ombre, 'size', val))
-
-        btn_fermer_menu = Button(
-            text=" Fermer",
-            font_size='16sp',
-            text_size=(0.4 * Window.width - dp(20), None),
-            halign='center',
-            valign='middle',
-            bold=True,
-            size_hint=(0.4, None),
-            height=dp(50),
-            pos_hint={'center_x': 0.25, 'top': 0.2},
-            background_color=(0, 0, 0, 0)
-        )
-        btn_fermer_menu.bind(on_press=self.fermer_panneau_menu_ia)
-        self.layout_panneau_menu.add_widget(btn_fermer_menu)
-        with btn_fermer_menu.canvas.before:
-            Color(0, 0, 0, 0.3)
-            btn_fermer_menu.ombre = RoundedRectangle(pos=(btn_fermer_menu.x + dp(17), btn_fermer_menu.y - dp(17)), size=btn_fermer_menu.size, radius=[dp(27)])
-            Color(0.75, 0.2, 0.2, 1)
-            btn_fermer_menu.fond = RoundedRectangle(pos=btn_fermer_menu.pos, size=btn_fermer_menu.size, radius=[dp(27)])
-            btn_fermer_menu.bind(pos=lambda inst, val: setattr(inst.fond, 'pos', val) or setattr(inst.ombre, 'pos', (val[0] + dp(3), val[1] - dp(3))))
-            btn_fermer_menu.bind(size=lambda inst, val: setattr(inst.fond, 'size', val) or setattr(inst.ombre, 'size', val))
-
-        self.root_layout.add_widget(self.layout_panneau_menu)
-
-    def fermer_panneau_menu_ia(self, instance):
-        if hasattr(self, 'layout_panneau_menu') and self.layout_panneau_menu in self.root_layout.children:
-            self.root_layout.remove_widget(self.layout_panneau_menu)
-            del self.layout_panneau_menu
-
     def afficher_formulaire_requete_libre(self, instance):
-        if self.page_requete_libre():
-            return
-        self.historique_dialogue = []
-
-        self.nettoyer_boutons_bas()
-        self.interaction_layout.clear_widgets()
-
-        self.info_label.text = "Requêtes & Suggestions Libres"
-        self.question_label.text = "Tape ton sujet, chapitre ou question, puis choisis la catégorie :"
-
-        self.saisie_requete_libre = TextInput(
-            text='',
-            hint_text="Ex: Intégrales, thermodynamique, ou question précise...",
-            font_size='16sp',
-            size_hint_y=None,
-            height=dp(50),
-            multiline=False
-        )
-        self.interaction_layout.add_widget(self.saisie_requete_libre)
-
-        self.categorie_selectionnee = ""
-        categories = ["Résumé du chapitre", "Question", "Infos sur la matière", "Infos du chapitre", "Autre"]
-        self.boutons_categories = []
-
-        for cat in categories:
-            est_coche = (cat == self.categorie_selectionnee)
-            img_fond = icone('box_cocher') if est_coche else icone('box_non_cocher')
-
-            btn_cat = Button(
-                text=f"    {cat}",
-                font_size='12sp',
-                bold=True,
-                text_size=(1 * Window.width - dp(20), None),
-                halign='left',
-                valign='middle',
-                size_hint_y=None,
-                height=dp(50),
-                background_normal=img_fond,
-                background_down=img_fond
-            )
-            btn_cat.bind(texture_size=lambda s, t: setattr(s, 'text_size', (s.width - dp(40), s.height)))
-            btn_cat.categorie_nom = cat
-            btn_cat.bind(on_press=self.selectionner_categorie_libre)
-            self.boutons_categories.append(btn_cat)
-            self.interaction_layout.add_widget(btn_cat)
-
-        btn_envoyer = Button(
-            text="Envoyer ma demande",
-            font_size='18sp',
-            bold=True,
-            size_hint_y=None,
-            height=dp(50),
-            background_color=(0, 0, 0, 0)
-        )
-        btn_envoyer.bind(on_press=self.envoyer_requete_utilisateur_api)
-        self.interaction_layout.add_widget(btn_envoyer)
-
-        with btn_envoyer.canvas.before:
-            Color(0, 0, 0, 0.3)
-            btn_envoyer.ombre = RoundedRectangle(pos=(btn_envoyer.x + dp(17), btn_envoyer.y - dp(17)), size=btn_envoyer.size, radius=[dp(27)])
-            Color(0.2, 0.7, 0.4, 1)
-            btn_envoyer.fond = RoundedRectangle(pos=btn_envoyer.pos, size=btn_envoyer.size, radius=[dp(27)])
-            btn_envoyer.bind(pos=lambda inst, val: setattr(inst.fond, 'pos', val) or setattr(inst.ombre, 'pos', (val[0] + dp(3), val[1] - dp(3))))
-            btn_envoyer.bind(size=lambda inst, val: setattr(inst.fond, 'size', val) or setattr(inst.ombre, 'size', val))
-
-        btn_retour = Button(
-            text="« Retour",
-            font_size='18sp',
-            bold=True,
-            size_hint_y=None,
-            height=dp(50),
-            background_color=(0, 0, 0, 0)
-        )
-        btn_retour.bind(on_press=lambda x: self.etape_selection_mode(getattr(self, 'classe_choisie', '')))
-        self.interaction_layout.add_widget(btn_retour)
-
-        with btn_retour.canvas.before:
-            Color(0, 0, 0, 0.3)
-            btn_retour.ombre = RoundedRectangle(pos=(btn_retour.x + dp(17), btn_retour.y - dp(17)), size=btn_retour.size, radius=[dp(27)])
-            Color(0.75, 0.2, 0.2, 1)
-            btn_retour.fond = RoundedRectangle(pos=btn_retour.pos, size=btn_retour.size, radius=[dp(27)])
-            btn_retour.bind(pos=lambda inst, val: setattr(inst.fond, 'pos', val) or setattr(inst.ombre, 'pos', (val[0] + dp(3), val[1] - dp(3))))
-            btn_retour.bind(size=lambda inst, val: setattr(inst.fond, 'size', val) or setattr(inst.ombre, 'size', val))
-
-    def selectionner_categorie_libre(self, instance):
-        self.categorie_selectionnee = instance.categorie_nom
-        for b in self.boutons_categories:
-            if b.categorie_nom == self.categorie_selectionnee:
-                b.background_normal = icone('box_cocher')
-                b.background_down = icone('box_cocher')
-            else:
-                b.background_normal = icone('box_non_cocher')
-                b.background_down = icone('box_non_cocher')
+        self.page_requete_libre()
 
     def envoyer_requete_utilisateur_api(self, instance):
         texte_utilisateur = self.saisie_requete_libre.text.strip()
@@ -4098,196 +1846,14 @@ body {{ margin: 0; padding: 12px; font-family: sans-serif; font-size: 19px; line
 
         self.classe_choisie = classe_choisie
         self.classe_actuelle = classe_choisie
-        if self.page_ia_modes(classe_choisie):
-            return
+        self.page_ia_modes(classe_choisie)
 
-        self.interaction_layout.clear_widgets()
-
-        self.info_label.text = "Assistant IA - Choix du Mode"
-
-        self.question_label.text = f"Choisis le mode de travail pour la classe {self.classe_choisie} :"
-
-        btn_ent = Button(
-            text="Mode Entraînement",
-            font_size='18sp',
-            bold=True,
-            text_size=(1 * Window.width - dp(20), None),
-            halign='center',
-            valign='middle',
-            background_color=(0, 0, 0, 0),
-            size_hint_y=None,
-            height=dp(50)
-        )
-        btn_ent.bind(on_press=lambda x: self.lancer_mode_entrainement())
-        self.interaction_layout.add_widget(btn_ent)
-        with btn_ent.canvas.before:
-            Color(0, 0, 0, 0.3)
-            btn_ent.ombre = RoundedRectangle(pos=(btn_ent.x + dp(17), btn_ent.y - dp(17)), size=btn_ent.size, radius=[dp(27)])
-            Color(0.14, 0.09, 0.32, 1)
-            btn_ent.fond = RoundedRectangle(pos=btn_ent.pos, size=btn_ent.size, radius=[dp(27)])
-            btn_ent.bind(pos=lambda inst, val: setattr(inst.fond, 'pos', val) or setattr(inst.ombre, 'pos', (val[0] + dp(3), val[1] - dp(3))))
-            btn_ent.bind(size=lambda inst, val: setattr(inst.fond, 'size', val) or setattr(inst.ombre, 'size', val))
-
-        btn_exam = Button(
-            text=" Mode Examen",
-            font_size='18sp',
-            bold=True,
-            text_size=(1 * Window.width - dp(20), None),
-            halign='center',
-            valign='middle',
-            background_color=(0, 0, 0, 0),
-            size_hint_y=None,
-            height=dp(50)
-        )
-        btn_exam.bind(on_press=lambda x: self.etape_sous_menu_examen())
-        self.interaction_layout.add_widget(btn_exam)
-        with btn_exam.canvas.before:
-            Color(0, 0, 0, 0.3)
-            btn_exam.ombre = RoundedRectangle(pos=(btn_exam.x + dp(17), btn_exam.y - dp(17)), size=btn_exam.size, radius=[dp(27)])
-            Color(0.14, 0.09, 0.32, 1)
-            btn_exam.fond = RoundedRectangle(pos=btn_exam.pos, size=btn_exam.size, radius=[dp(27)])
-            btn_exam.bind(pos=lambda inst, val: setattr(inst.fond, 'pos', val) or setattr(inst.ombre, 'pos', (val[0] + dp(3), val[1] - dp(3))))
-            btn_exam.bind(size=lambda inst, val: setattr(inst.fond, 'size', val) or setattr(inst.ombre, 'size', val))
-
-        btn_retour = Button(
-            text="« Retour",
-            font_size='18sp',
-            bold=True,
-            text_size=(1 * Window.width - dp(20), None),
-            halign='center',
-            valign='middle',
-            background_color=(0, 0, 0, 0),
-            size_hint_y=None,
-            height=dp(50)
-        )
-        btn_retour.bind(on_press=lambda x: self.afficher_menu_ia_parametres(None))
-        self.interaction_layout.add_widget(btn_retour)
-        with btn_retour.canvas.before:
-            Color(0, 0, 0, 0.3)
-            btn_retour.ombre = RoundedRectangle(pos=(btn_retour.x + dp(17), btn_retour.y - dp(17)), size=btn_retour.size, radius=[dp(27)])
-            Color(0.75, 0.2, 0.2, 1)
-            btn_retour.fond = RoundedRectangle(pos=btn_retour.pos, size=btn_retour.size, radius=[dp(27)])
-            btn_retour.bind(pos=lambda inst, val: setattr(inst.fond, 'pos', val) or setattr(inst.ombre, 'pos', (val[0] + dp(3), val[1] - dp(3))))
-            btn_retour.bind(size=lambda inst, val: setattr(inst.fond, 'size', val) or setattr(inst.ombre, 'size', val))
 
     def etape_sous_menu_examen(self):
-        if self.page_ia_examen():
-            return
-        self.interaction_layout.clear_widgets()
-        self.info_label.text = "Mode Examen - Type d'épreuve"
-        self.question_label.text = "Choisis le format de l'examen :"
-
-        btn_simple = Button(
-            text="Examen Simple ",
-            font_size='18sp',
-            bold=True,
-            text_size=(1 * Window.width - dp(20), None),
-            halign='center',
-            valign='middle',
-            background_color=(0, 0, 0, 0),
-            size_hint_y=None,
-            height=dp(50)
-        )
-        btn_simple.bind(on_press=lambda x: self.etape_choix_nombre_questions())
-        self.interaction_layout.add_widget(btn_simple)
-        with btn_simple.canvas.before:
-            Color(0, 0, 0, 0.3)
-            btn_simple.ombre = RoundedRectangle(pos=(btn_simple.x + dp(17), btn_simple.y - dp(17)), size=btn_simple.size, radius=[dp(27)])
-            Color(0.14, 0.09, 0.32, 1)
-            btn_simple.fond = RoundedRectangle(pos=btn_simple.pos, size=btn_simple.size, radius=[dp(27)])
-            btn_simple.bind(pos=lambda inst, val: setattr(inst.fond, 'pos', val) or setattr(inst.ombre, 'pos', (val[0] + dp(3), val[1] - dp(3))))
-            btn_simple.bind(size=lambda inst, val: setattr(inst.fond, 'size', val) or setattr(inst.ombre, 'size', val))
-
-        btn_sujet = Button(
-            text="Sujet Type Contrôle Officiel ",
-            font_size='18sp',
-            bold=True,
-            text_size=(1 * Window.width - dp(20), None),
-            halign='center',
-            valign='middle',
-            background_color=(0, 0, 0, 0),
-            size_hint_y=None,
-            height=dp(50)
-        )
-        btn_sujet.bind(on_press=lambda x: self.lancer_generation_sujet_entier())
-        self.interaction_layout.add_widget(btn_sujet)
-        with btn_sujet.canvas.before:
-            Color(0, 0, 0, 0.3)
-            btn_sujet.ombre = RoundedRectangle(pos=(btn_sujet.x + dp(17), btn_sujet.y - dp(17)), size=btn_sujet.size, radius=[dp(27)])
-            Color(0.14, 0.09, 0.32, 1)
-            btn_sujet.fond = RoundedRectangle(pos=btn_sujet.pos, size=btn_sujet.size, radius=[dp(27)])
-            btn_sujet.bind(pos=lambda inst, val: setattr(inst.fond, 'pos', val) or setattr(inst.ombre, 'pos', (val[0] + dp(3), val[1] - dp(3))))
-            btn_sujet.bind(size=lambda inst, val: setattr(inst.fond, 'size', val) or setattr(inst.ombre, 'size', val))
-
-        btn_retour = Button(
-            text="« Retour",
-            font_size='18sp',
-            bold=True,
-            text_size=(1 * Window.width - dp(20), None),
-            halign='center',
-            valign='middle',
-            background_color=(0, 0, 0, 0),
-            size_hint_y=None,
-            height=dp(50)
-        )
-        btn_retour.bind(on_press=lambda x: self.etape_selection_mode(self.classe_choisie))
-        self.interaction_layout.add_widget(btn_retour)
-        with btn_retour.canvas.before:
-            Color(0, 0, 0, 0.3)
-            btn_retour.ombre = RoundedRectangle(pos=(btn_retour.x + dp(17), btn_retour.y - dp(17)), size=btn_retour.size, radius=[dp(27)])
-            Color(0.75, 0.2, 0.2, 1)
-            btn_retour.fond = RoundedRectangle(pos=btn_retour.pos, size=btn_retour.size, radius=[dp(27)])
-            btn_retour.bind(pos=lambda inst, val: setattr(inst.fond, 'pos', val) or setattr(inst.ombre, 'pos', (val[0] + dp(3), val[1] - dp(3))))
-            btn_retour.bind(size=lambda inst, val: setattr(inst.fond, 'size', val) or setattr(inst.ombre, 'size', val))
+        self.page_ia_examen()
 
     def etape_choix_nombre_questions(self):
-        if self.page_ia_nombre():
-            return
-        self.interaction_layout.clear_widgets()
-        self.info_label.text = "Examen Simple - Longueur"
-        self.question_label.text = "Combien de questions souhaites-tu pour cet examen ?"
-
-        for nb in [10, 20]:
-            btn_nb = Button(
-                text=f" {nb} Questions",
-                font_size='18sp',
-                bold=True,
-                text_size=(1 * Window.width - dp(20), None),
-                halign='center',
-                valign='middle',
-                background_color=(0, 0, 0, 0),
-                size_hint_y=None,
-                height=dp(50)
-            )
-            btn_nb.bind(on_press=lambda x, n=nb: self.lancer_examen_simple(n))
-            self.interaction_layout.add_widget(btn_nb)
-            with btn_nb.canvas.before:
-                Color(0, 0, 0, 0.3)
-                btn_nb.ombre = RoundedRectangle(pos=(btn_nb.x + dp(17), btn_nb.y - dp(17)), size=btn_nb.size, radius=[dp(27)])
-                Color(0.14, 0.09, 0.32, 1)
-                btn_nb.fond = RoundedRectangle(pos=btn_nb.pos, size=btn_nb.size, radius=[dp(27)])
-                btn_nb.bind(pos=lambda inst, val: setattr(inst.fond, 'pos', val) or setattr(inst.ombre, 'pos', (val[0] + dp(3), val[1] - dp(3))))
-                btn_nb.bind(size=lambda inst, val: setattr(inst.fond, 'size', val) or setattr(inst.ombre, 'size', val))
-
-        btn_retour = Button(
-            text="« Retour",
-            font_size='18sp',
-            bold=True,
-            text_size=(1 * Window.width - dp(20), None),
-            halign='center',
-            valign='middle',
-            background_color=(0, 0, 0, 0),
-            size_hint_y=None,
-            height=dp(50))
-        btn_retour.bind(on_press=lambda x: self.etape_sous_menu_examen())
-        self.interaction_layout.add_widget(btn_retour)
-        with btn_retour.canvas.before:
-            Color(0, 0, 0, 0.3)
-            btn_retour.ombre = RoundedRectangle(pos=(btn_retour.x + dp(17), btn_retour.y - dp(17)), size=btn_retour.size, radius=[dp(27)])
-            Color(0.75, 0.2, 0.2, 1)
-            btn_retour.fond = RoundedRectangle(pos=btn_retour.pos, size=btn_retour.size, radius=[dp(27)])
-            btn_retour.bind(pos=lambda inst, val: setattr(inst.fond, 'pos', val) or setattr(inst.ombre, 'pos', (val[0] + dp(3), val[1] - dp(3))))
-            btn_retour.bind(size=lambda inst, val: setattr(inst.fond, 'size', val) or setattr(inst.ombre, 'size', val))
+        self.page_ia_nombre()
 
     def lancer_mode_entrainement(self):
         self.score_session = 0

@@ -9,7 +9,7 @@ CSS = r"""
 #pg{display:none;position:absolute;inset:0}
 body.m-pg #pg{display:block}
 #pg .corps{padding:12px 14px 28px}
-.pgsous{font-size:13px;color:#cfd2f5;line-height:1.5;margin:2px 2px 12px}
+.pgsous{font-size:13px;color:#cfd2f5;line-height:1.5;margin:2px 2px 12px;white-space:pre-line}
 .pgsous b{color:#fff}
 
 /* bandeau joueur (accueil) */
@@ -127,13 +127,6 @@ body.m-pg .corps,body.m-evo .corps,body.m-param .corps{padding-bottom:108px}
 .dr-item{display:flex;align-items:center;gap:12px;padding:14px 12px;margin-bottom:8px;border:1px solid rgba(255,255,255,.12);border-left:3px solid var(--cy);border-radius:6px;background:#0f0d20;color:#fff;font-weight:800;font-size:14px;touch-action:manipulation}
 .dr-item span{font-size:22px}
 
-/* Locky flottant sur toutes les pages */
-#lkflot{display:none;position:absolute;right:8px;bottom:8px;z-index:30;align-items:flex-end;gap:6px;pointer-events:none}
-body.m-pg #lkflot,body.m-evo #lkflot,body.m-param #lkflot{display:flex}
-#lkflot img{height:76px;pointer-events:auto;filter:drop-shadow(0 0 10px rgba(0,240,255,.8));animation:flotte 3.2s ease-in-out infinite;touch-action:manipulation}
-#lkfb{max-width:170px;font-size:11px;line-height:1.3;color:#39ff88;font-weight:700;text-align:center;padding:6px 8px;background:rgba(7,6,15,.94);border:1px solid rgba(0,240,255,.55);
- clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px);margin-bottom:34px}
-#lkfb.vide{display:none}
 
 /* calculatrice en pleine page (ouverte depuis un menu) */
 html[data-plein] #calc .k{min-height:58px;font-size:19px}
@@ -172,7 +165,7 @@ HTML = r"""
   <div id="pgConfirm"><div class="bx"><div class="ct">Quitter l'application ?</div><div class="cs">Ta progression est sauvegardée automatiquement. À bientôt !</div><div class="cb"><button class="non" onclick="PG.confirm(false)">Rester</button><button class="oui" onclick="PG.confirm(true)">Quitter</button></div></div></div>
   <div id="pgDrawer"><div class="voile" onclick="PG.drawer(false)"></div><div class="pan"><h4>MENU RAPIDE</h4><div id="pgDrawerItems"></div></div></div>
 </div></div>
-<div id="lkflot"><div id="lkfb" class="vide"></div><img alt="Locky" onclick="LK.ev({a:'tap'})"></div>
+
 """
 
 JS = r"""
@@ -218,8 +211,8 @@ var PG=(function(){
   }
   function dockRendre(){
     var dk=$('pgDock');if(!dk)return;
-    if(P.dock===false||!(P.dockb&&P.dockb.length)){dk.style.display='none';return;}
-    dk.style.display='flex';
+    if(P.dock===false||!(P.dockb&&P.dockb.length)){dk.style.display='none';delete document.body.dataset.dock;if(window.LK&&LK.placer)LK.placer();return;}
+    dk.style.display='flex';document.body.dataset.dock='1';if(window.LK&&LK.placer)LK.placer();
     dk.innerHTML=P.dockb.map(function(b){return '<div class="dk'+(b.k==='quitter'?' q':'')+'" onclick="PG.dock(\''+b.k+'\')"><span class="di">'+b.i+'</span><span>'+esc(b.l)+'</span>'+(b.n?'<span class="dn">'+b.n+'</span>':'')+'</div>';}).join('');
   }
   function rendre(){
@@ -238,13 +231,15 @@ var PG=(function(){
       h+='<div class="pghero" style="--pc:'+o.col+'"><div class="pgb">'+badge({b:o.b,col:o.col,v:o.v},86)+'</div><div style="min-width:0;flex:1">'+
         '<div class="pgn">'+esc(o.nom)+'</div><div class="pgrg">'+esc(o.rang)+'</div>'+pal(o.pct,'pt',20,'g')+
         '<div class="pgst">'+esc(o.stat)+'</div></div></div>';}
+    var bi=(P.infos&&P.infos.length)?'<div class="pginfo">'+P.infos.map(function(r){return '<div><span>'+esc(r[0])+'</span><b>'+esc(r[1])+'</b></div>';}).join('')+'</div>':'';
+    var bg=P.gros?'<div class="pgid">'+esc(P.gros)+'</div>':'';
+    if(P.ih)h+=bg+bi;
     var k=0;
     (P.secs||[]).forEach(function(s){
       if(s.t)h+='<div class="pgsec">'+esc(s.t)+'</div>';
       h+='<div class="pgl2'+(P.cols===2?' c2':'')+'">'+s.items.map(function(it){return carte(it,k++);}).join('')+'</div>';
     });
-    if(P.infos&&P.infos.length)h+='<div class="pginfo">'+P.infos.map(function(r){return '<div><span>'+esc(r[0])+'</span><b>'+esc(r[1])+'</b></div>';}).join('')+'</div>';
-    if(P.gros)h+='<div class="pgid">'+esc(P.gros)+'</div>';
+    if(!P.ih)h+=bi+bg;
     if(P.form){
       h+='<div class="pgform">'+P.form.champs.map(champ).join('')+(P.form.note?'<div class="pgnote">'+esc(P.form.note)+'</div>':'')+'<div id="pgMsg"></div>'+
         P.form.boutons.map(function(b){return '<div class="pgbtn '+(b.c||'')+'" onclick="PG.soumettre(\''+b.k+'\',this)">'+esc(b.l)+'</div>';}).join('')+'</div>';
@@ -275,6 +270,8 @@ var PG=(function(){
   }
   return {
     ouvrir:function(p){P=p;rendre();},
+    vider:function(){if(banT){clearInterval(banT);banT=null;}var c=$('pgcorps');if(c)c.innerHTML='';},      /* page quittée : son DOM est retiré (WebView plus légère) */
+    reafficher:function(){var c=$('pgcorps');if(P&&c&&!c.firstChild)rendre();},
     err:err,
     item:function(n,el){
       var it=null;(P.secs||[]).forEach(function(s){s.items.forEach(function(x){if(x.n===n)it=x;});});

@@ -51,21 +51,6 @@ class FonctionsClasses:
         ]
         return self.page_menu(titre, sous, [("Profil à compléter", items)], retour=lambda: self.afficher_menu_principal_modes())
 
-    def message_classe_requise_kivy(self, module):
-        """Secours (ancien écran Kivy) : même règle, sans la surcouche de pages."""
-        self.nettoyer_boutons_bas()
-        self.scroll_texte.size_hint_y = 0.32
-        self.scroll_interaction.size_hint_y = 0.68
-        self.interaction_layout.clear_widgets()
-        self.info_label.text = module
-        self.question_label.text = (f"{module} est verrouillé.\n\nEnregistre ta classe réelle dans ton profil "
-                                    "(classe + niveau) pour débloquer des contenus adaptés à ta classe.")
-        from en_ligne import bouton, etiquette  # noqa: F401  (import tardif : évite un cycle au chargement)
-        self.interaction_layout.add_widget(bouton("Compléter mon profil", (0.2, 0.7, 0.4, 1),
-                                                  lambda: self.afficher_formulaire_modification_infos(None), h=54, font="18sp"))
-        self.interaction_layout.add_widget(bouton("« Revenir à l'Accueil", (0.75, 0.2, 0.2, 1), self.afficher_menu_principal_modes, h=50))
-        self._fixer_hauteur()
-
     # ------------------------------------------------------------------ profil -> serveur
     def synchroniser_identite(self, force=False):
         """Répercute sur le serveur toute modification du profil (nom, classe, niveau, âge, sexe).

@@ -12,26 +12,30 @@ CSS = r"""
 :root{--cy:#00f0ff;--mg:#ff2bd6;--ok:#39ff88;--or:#ffb000;--vi:#9d6bff;--ro:#ff3b5c;--bl:#3d8bff;--ye:#ffe94a;--bg:#07060f;--tx:#e9eaff;--mut:#8a8fb8}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
 html,body{margin:0;height:100%;background:transparent;overflow:hidden;color:var(--tx);font-family:ui-monospace,Menlo,Consolas,"Roboto Mono",monospace}
-#av,#menu,#calc{display:none;position:absolute;inset:0}
-body.m-avatar #av{display:flex}body.m-menu #menu{display:block}body.m-calc #calc{display:block}
+#menu,#calc{display:none;position:absolute;inset:0}
+body.m-menu #menu{display:block}body.m-calc #calc{display:block}
 
-/* ---------- avatar ---------- */
-#av{flex-direction:column;justify-content:flex-end;align-items:flex-start;padding:0;touch-action:none;--off:0px;--sw:90px;--sh:90px}
-#av.bas{justify-content:flex-start}
-#img{order:1;flex:none;width:var(--sw);height:var(--sh);margin-left:var(--off);object-fit:contain;border-radius:18px;border:1px solid rgba(0,240,255,.7);
- box-shadow:0 0 10px rgba(0,240,255,.6);background:rgba(7,6,15,.6);touch-action:none;-webkit-user-drag:none}
-/* bulle au-dessus de la tête (style familier Free Fire) : petite, avec une pointe vers Locky */
-#bulle{order:0;flex:none;align-self:stretch;max-height:54px;overflow:hidden;margin:0;padding:4px 8px;font-size:11px;line-height:14px;font-weight:700;
- color:var(--ok);text-align:center;background:rgba(7,6,15,.94);border:1px solid rgba(0,240,255,.65);border-radius:10px;box-shadow:0 0 10px rgba(0,240,255,.35);
- display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
-#queue{display:none;order:0;flex:none;width:0;height:0;margin-left:calc(var(--off) + var(--sw)/2 - 7px);border-left:7px solid transparent;border-right:7px solid transparent;border-top:7px solid rgba(0,240,255,.65)}
-#bulle:not(.vide)+#queue{display:block}
-#av.bas #img{order:0}#av.bas #queue{order:1;border-top:0;border-bottom:7px solid rgba(0,240,255,.65)}#av.bas #bulle{order:2}
-#bulle.vide{display:none}
+/* ---------- Locky : UN seul, petit, déplaçable sur les bords ; sa bulle s'affiche au-dessus de sa tête ---------- */
+@keyframes lkacro{0%,100%{transform:translateY(0)}40%{transform:translateY(-22px)}}
+@keyframes lkexc{0%{transform:rotate(0) scale(1)}20%{transform:rotate(-14deg) scale(1.12)}40%{transform:rotate(12deg) scale(1.15)}60%{transform:rotate(-10deg) scale(1.1)}80%{transform:rotate(8deg) scale(1.05)}100%{transform:rotate(0) scale(1)}}
+@keyframes flash{from{background:rgba(255,43,214,.45)}to{background:rgba(7,6,15,.94)}}
+#lk{display:none;position:absolute;z-index:40;width:84px;height:84px;touch-action:none}
+body.m-avatar #lk,body.m-pg #lk,body.m-evo #lk,body.m-param #lk{display:block}
+body.m-avatar #lk{inset:0;width:auto;height:auto}
+#lkimg{position:absolute;width:76px;height:76px;object-fit:contain;filter:drop-shadow(0 0 8px rgba(0,240,255,.85));touch-action:none}
+body[data-c=d] #lkimg{right:4px}body[data-c=g] #lkimg{left:4px}
+body.m-avatar[data-b=h] #lkimg{bottom:4px}body.m-avatar[data-b=b] #lkimg{top:4px}
+body:not(.m-avatar) #lkimg{bottom:4px;animation:flotte 3.2s ease-in-out infinite}
+body #lkimg.lk-acro{animation:lkacro .5s ease-in-out 1}
+body #lkimg.lk-exc{animation:lkexc .9s ease-in-out 1}
+#lkb{position:absolute;max-width:190px;min-width:60px;font-size:11px;line-height:1.3;color:var(--ok);font-weight:700;text-align:center;padding:6px 8px;background:rgba(7,6,15,.94);
+ border:1px solid rgba(0,240,255,.55);border-radius:10px;box-shadow:0 0 10px rgba(0,240,255,.35);pointer-events:none;z-index:2}
+#lkb.vide{display:none}#lkb.n{animation:flash .6s ease-out}
+body[data-c=d] #lkb{right:4px}body[data-c=g] #lkb{left:4px}
+body.m-avatar[data-b=h] #lkb{top:0}body.m-avatar[data-b=b] #lkb{bottom:0}
+body:not(.m-avatar)[data-b=h] #lkb{bottom:calc(100% + 2px)}body:not(.m-avatar)[data-b=b] #lkb{top:calc(100% + 2px)}
 #lkToast{position:fixed;left:50%;bottom:76px;max-width:90%;z-index:9999;padding:10px 16px;font-size:13px;font-weight:700;line-height:1.4;color:#fff;text-align:center;background:rgba(10,90,110,.96);border:1px solid var(--cy);border-radius:14px;box-shadow:0 0 14px rgba(0,240,255,.5);opacity:0;transform:translate(-50%,12px);pointer-events:none;transition:opacity .25s,transform .25s}
 #lkToast.on{opacity:1;transform:translate(-50%,0)}
-@keyframes flash{from{background:rgba(255,43,214,.45)}to{background:rgba(7,6,15,.92)}}
-#bulle.n{animation:flash .6s ease-out}
 
 /* ---------- cadre façon Free Fire / dark web ---------- */
 .cadre{padding:2px;background:linear-gradient(135deg,var(--or),var(--mg) 45%,var(--cy));
@@ -125,7 +129,7 @@ select{width:100%;padding:10px;margin:4px 0;background:#120e26;color:#fff;border
 
 HTML = r"""
 <div id="lkToast"></div>
-<div id="av"><div id="bulle" class="vide"></div><div id="queue"></div><img id="img" alt="" draggable="false"></div>
+<div id="lk"><div id="lkb" class="vide"></div><img id="lkimg" data-lk alt=""></div>
 
 <div id="menu" class="cadre"><div class="int">
   <div class="tete"><div class="t">LOCKY <small>// PROFIL</small></div><div class="bt x" onclick="LK.fermer()">✕</div></div>
@@ -369,23 +373,34 @@ var C=(function(){
 })();
 
 /* =================== LOCKY : avatar, menu, échanges avec Python =================== */
-window.LOCKY_IMG='__LOCKY_IMG__';
-var LOCKY_FB='data:image/svg+xml;utf8,'+encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='18' fill='#0b1730'/><circle cx='50' cy='50' r='34' fill='none' stroke='#00f0ff' stroke-width='4'/><text x='50' y='64' font-size='40' text-anchor='middle' fill='#00f0ff' font-family='monospace' font-weight='bold'>L</text></svg>");
 var LK=(function(){
-  var S={cfg:{messages:true,freq:'normal',coin:''},calc:{ok:true,raison:''}},mode='avatar';
+  var S={cfg:{messages:true,freq:'normal',coin:''},calc:{ok:true,raison:''},lk:{c:'d',y:0.4}},mode='avatar',IMG=84;
   window.__lk_q=[];
   function ev(o){var q=window.__lk_q;if(o.a==='drag'&&o.ph==='m'||o.a==='audio'){var l=q[q.length-1];if(l&&l.a===o.a&&l.ph===o.ph&&l.k===o.k&&l.w===o.w){q[q.length-1]=o;return;}}q.push(o);}
   function $(i){return document.getElementById(i);}
   function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
-  function setMode(m){var pm=mode;mode=m;document.body.className='m-'+m;if(m==='menu')rendre();if(m==='calc')C.maj();if(m==='param'){P.reset();P.rendre(true);}if(m==='evo'){if(pm==='rang')R.evoRendre();else R.evoOuvrir();}if(m==='m3d')M3D.afficher();if(m==='atl')ATL.afficher();if(m==='gra')GRA.afficher();if(m==='etu')ETP.afficher();if(m==='scn')SCN.afficher();if(m==='prm')PRM.afficher();if(m!=='m3d')M3D.arreter();if(m!=='rang'&&m!=='rangm')R.stop();}
-  var bt=null;
+  function setMode(m){var pm=mode;mode=m;document.body.className='m-'+m;if(pm==='pg'&&m!=='pg')PG.vider();if(m==='pg'&&pm!=='pg')PG.reafficher();placer();if(m==='menu')rendre();if(m==='calc')C.maj();if(m==='param'){P.reset();P.rendre(true);}if(m==='evo'){if(pm==='rang')R.evoRendre();else R.evoOuvrir();}if(m==='m3d')M3D.afficher();if(m==='atl')ATL.afficher();if(m==='gra')GRA.afficher();if(m==='etu')ETP.afficher();if(m==='scn')SCN.afficher();if(m==='prm')PRM.afficher();if(m!=='m3d')M3D.arreter();if(m!=='rang'&&m!=='rangm')R.stop();}
+  function anim(c){var e=$('lkimg');if(!e)return;e.classList.remove('lk-acro','lk-exc');void e.offsetWidth;e.classList.add(c);e.addEventListener('animationend',function f(){e.classList.remove(c);e.removeEventListener('animationend',f);});}
+  /* --- position : bord gauche/droit + hauteur (0 = haut, 1 = bas), identique dans toutes les pages --- */
+  function marges(){return {mt:60,mb:document.body.dataset.dock==='1'?72:10};}
+  function placer(){
+    var lk=$('lk');if(!lk)return;var b=document.body,p=S.lk||{c:'d',y:.4};
+    b.dataset.c=p.c==='g'?'g':'d';
+    if(mode==='avatar'){lk.style.top=lk.style.left=lk.style.right=lk.style.bottom='';return;}      /* la zone native suit déjà Locky */
+    var H=window.innerHeight,m=marges(),top=m.mt+Math.max(0,Math.min(1,+p.y||0))*Math.max(0,H-IMG-m.mt-m.mb);
+    lk.style.top=top+'px';lk.style.bottom='auto';
+    lk.style.left=p.c==='g'?'2px':'auto';lk.style.right=p.c==='g'?'auto':'2px';
+    b.dataset.b=top>76?'h':'b';
+  }
+  var bt=null,bs=null;
+  function masquer(){var b=$('lkb');if(!b)return;b.className='vide';b.textContent='';ev({a:'bulle',on:0});}
   function dire(t){
-    var b=$('bulle');if(!b)return;
-    if(bt){clearTimeout(bt);bt=null;}
-    if(!t||S.cfg.messages===false){b.className='vide';b.textContent='';var f0=$('lkfb');if(f0){f0.className='vide';f0.textContent='';}return;}
-    b.textContent=t;b.className='n';
-    var f=$('lkfb');if(f){f.textContent=t;f.className='n';}
-    bt=setTimeout(function(){b.className='vide';b.textContent='';var g=$('lkfb');if(g){g.className='vide';g.textContent='';}},5000+Math.random()*2000);   /* le message disparaît après 5 à 7 s */
+    var b=$('lkb');if(!b)return;
+    if(bt){clearTimeout(bt);bt=null;}if(bs){clearTimeout(bs);bs=null;}
+    if(!t||S.cfg.messages===false){masquer();return;}
+    ev({a:'bulle',on:1});                                   /* Python agrandit la zone de la vue native, puis la bulle s'affiche */
+    bs=setTimeout(function(){b.textContent=t;b.className='n';},mode==='avatar'?160:0);
+    bt=setTimeout(masquer,5160+Math.random()*2000);         /* le message disparaît après 5 à 7 s */
   }
   function chips(l,c,vide){
     if(!l||!l.length)return '<span class="mut">'+vide+'</span>';
@@ -397,7 +412,7 @@ var LK=(function(){
   function rendre(){
     var s=S;
     var tot=s.total||0,rp=tot?s.reussite:0,ec=tot?s.echec:0;
-    var h='<div class="sec"><div class="id"><img src="badges/locky.jpeg"><div><div class="nom">'+esc(s.nom||'Locky')+'</div><div class="niv">NIV. '+(s.niveau||1)+'</div></div></div>'+
+    var h='<div class="sec"><div class="id"><img src="'+(window.LKIMG||'')+'"><div><div class="nom">'+esc(s.nom||'Locky')+'</div><div class="niv">NIV. '+(s.niveau||1)+'</div></div></div>'+
       '<div class="jl or"><span>CONNEXION QUOTIDIENNE</span><b>'+(s.pts||0)+'/7</b></div>'+palN(s.pts||0,7,'or','g')+'<div class="mut">Progression : '+(s.pts||0)+'/7 — chaque jour de connexion = +1 point ; à 7 points Locky gagne 1 niveau.</div></div>'+
       '<div class="grid2" style="margin-bottom:12px"><div class="kpi o"><b>'+(s.jours||0)+' j</b><span>Jours connectés</span></div><div class="kpi m"><b>'+(s.rp||0)+'</b><span>Points de rang</span></div></div>'+
       '<div class="sec"><h3>Analyse du joueur</h3>'+
@@ -417,38 +432,43 @@ var LK=(function(){
       (s.calc&&!s.calc.ok?'<div class="mut" style="text-align:center;margin-top:6px">'+esc(s.calc.raison)+'</div>':'');
     var sc=$('mcorps'),top=sc.scrollTop;sc.innerHTML=h;sc.scrollTop=top;
   }
-  /* --- gestes sur l'avatar : tap = menu, double tap = excitation, glisser = changer de coin --- */
+  /* --- gestes sur Locky : tap = menu, double tap = excitation, glisser = le poser où on veut sur les bords --- */
   var g=null,tapT=null;
   function sc(e){var d=window.devicePixelRatio||1;return {x:(e.screenX||0)*d,y:(e.screenY||0)*d,ok:!!(e.screenX||e.screenY)};}
-  function pt(s,cx,cy){var d=window.devicePixelRatio||1;return {x:s.x,y:s.y,ok:s.ok?1:0,cx:cx*d,cy:cy*d};}
-  function gesteDebut(e){g={x:e.clientX,y:e.clientY,s:sc(e),drag:false};}
+  function gesteDebut(e){g={x:e.clientX,y:e.clientY,s:sc(e),drag:false};try{e.target.setPointerCapture(e.pointerId);}catch(x){}}
   function gesteBouge(e){
     if(!g)return;var dx=e.clientX-g.x,dy=e.clientY-g.y;
-    if(!g.drag&&(Math.abs(dx)>10||Math.abs(dy)>10)){g.drag=true;var p0=pt(g.s,g.x,g.y);ev({a:'drag',w:'avatar',ph:'s',x:p0.x,y:p0.y,ok:p0.ok,cx:p0.cx,cy:p0.cy});}
-    if(g.drag){var p1=pt(sc(e),e.clientX,e.clientY);ev({a:'drag',w:'avatar',ph:'m',x:p1.x,y:p1.y,ok:p1.ok,cx:p1.cx,cy:p1.cy});}
+    if(!g.drag&&(Math.abs(dx)>10||Math.abs(dy)>10)){
+      if(mode==='avatar'){if(!g.s.ok)return;g.drag=true;ev({a:'drag',w:'avatar',ph:'s',x:g.s.x,y:g.s.y});}
+      else{g.drag=true;var r=$('lk').getBoundingClientRect();g.l=r.left;g.t=r.top;}
+    }
+    if(!g.drag)return;
+    if(mode==='avatar'){var s=sc(e);ev({a:'drag',w:'avatar',ph:'m',x:s.x,y:s.y});}
+    else{var lk=$('lk');lk.style.left=(g.l+dx)+'px';lk.style.right='auto';lk.style.top=(g.t+dy)+'px';}
   }
   function gesteFin(e){
     if(!g)return;var G=g;g=null;
-    if(G.drag){ev({a:'drag',w:'avatar',ph:'e'});return;}
-    var dx=e.clientX-G.x,dy=e.clientY-G.y;
-    if(Math.abs(dx)>36||Math.abs(dy)>36){ev({a:'coin',dx:dx,dy:dy});return;}     /* secours si screenX est indisponible */
+    if(G.drag){
+      if(mode==='avatar'){ev({a:'drag',w:'avatar',ph:'e'});return;}
+      var r=$('lk').getBoundingClientRect(),H=window.innerHeight,W=window.innerWidth,m=marges();
+      var c=(r.left+r.width/2)<W/2?'g':'d',y=Math.max(0,Math.min(1,(r.top-m.mt)/Math.max(1,H-IMG-m.mt-m.mb)));
+      S.lk={c:c,y:y};placer();ev({a:'pos',c:c,y:y});return;
+    }
     if(tapT){clearTimeout(tapT);tapT=null;ev({a:'dbl'});return;}
     tapT=setTimeout(function(){tapT=null;ev({a:'tap'});},280);
   }
   function dragEntete(el,w){
     var d=false;
-    el.addEventListener('pointerdown',function(e){if(e.target.closest&&e.target.closest('.bt'))return;var s=pt(sc(e),e.clientX,e.clientY);d=true;
-      try{el.setPointerCapture(e.pointerId);}catch(x){}ev({a:'drag',w:w,ph:'s',x:s.x,y:s.y,ok:s.ok,cx:s.cx,cy:s.cy});});
-    el.addEventListener('pointermove',function(e){if(!d)return;var s=pt(sc(e),e.clientX,e.clientY);ev({a:'drag',w:w,ph:'m',x:s.x,y:s.y,ok:s.ok,cx:s.cx,cy:s.cy});});
+    el.addEventListener('pointerdown',function(e){if(e.target.closest&&e.target.closest('.bt'))return;var s=sc(e);if(!s.ok)return;d=true;
+      try{el.setPointerCapture(e.pointerId);}catch(x){}ev({a:'drag',w:w,ph:'s',x:s.x,y:s.y});});
+    el.addEventListener('pointermove',function(e){if(!d)return;var s=sc(e);ev({a:'drag',w:w,ph:'m',x:s.x,y:s.y});});
     var f=function(){if(d){d=false;ev({a:'drag',w:w,ph:'e'});}};
     el.addEventListener('pointerup',f);el.addEventListener('pointercancel',f);
   }
   document.addEventListener('DOMContentLoaded',function(){
-    var im=$('img');im.onerror=function(){im.onerror=null;im.src=LOCKY_FB;};im.src=window.LOCKY_IMG;
-    var fl=document.querySelector('#lkflot img');if(fl){fl.onerror=function(){fl.onerror=null;fl.src=LOCKY_FB;};fl.src=window.LOCKY_IMG;}
-    var a=$('av');
+    var a=$('lkimg');document.body.dataset.c='d';document.body.dataset.b='h';
     /* pointer events uniquement : touch + souris émulée envoyaient 2 événements par appui (faux « double tap ») */
-    a.addEventListener('pointerdown',function(e){e.preventDefault();try{a.setPointerCapture(e.pointerId);}catch(x){}gesteDebut(e);});
+    a.addEventListener('pointerdown',function(e){e.preventDefault();gesteDebut(e);});
     a.addEventListener('pointermove',function(e){gesteBouge(e);});
     a.addEventListener('pointerup',function(e){e.preventDefault();gesteFin(e);});
     a.addEventListener('pointercancel',function(){g=null;});
@@ -458,10 +478,12 @@ var LK=(function(){
   });
   return {
     maj:function(o){for(var k in o){if(k==='cfg'){S.cfg=o.cfg;}else S[k]=o[k];}
+      if(o.lk){S.lk=o.lk;placer();}
       if(o.bulle!==undefined){dire(o.bulle);}
       if(mode==='menu')rendre();else if(mode==='param')P.rendre();else if(mode==='evo')R.evoRendre();},
     mode:setMode,dire:dire,etat:function(){return S;},ev:ev,
-    disp:function(o,c,sw,sh){var a=$('av');if(!a)return;a.style.setProperty('--off',o+'px');a.style.setProperty('--sw',sw+'px');a.style.setProperty('--sh',sh+'px');a.classList.toggle('bas',c==='bas');},
+    acro:function(){anim('lk-acro');},excite:function(){anim('lk-exc');},placer:placer,
+    vue:function(c,b){document.body.dataset.c=c;document.body.dataset.b=b;},
     toast:function(t){var b=$('lkToast');if(!b)return;b.textContent=t;b.classList.add('on');clearTimeout(LK.__th);LK.__th=setTimeout(function(){b.classList.remove('on');},2600);},
     act:function(k){ev({a:'p',k:k});},lien:function(k){ev({a:'lien',k:k});},
     fermer:function(){ev({a:'fermer'});},
@@ -473,6 +495,8 @@ var LK=(function(){
 """
 
 
+import json
+import locky_core as _core
 import param_page as _pp
 import rangs_page as _rp
 import pages_page as _pgp
@@ -485,9 +509,72 @@ import primaire_page as _pr
 import rappels_page as _rap          # (alias distinct : _rp est déjà la page des Rangs)
 
 
-def page_complete(img_uri="badges/locky.jpeg"):
+IMG_JS = r"""
+(function(){
+  /* Retire le fond uni d'un JPEG : remplissage depuis les bords, tolérance aux artefacts de compression. */
+  function detourer(p,w,h){
+    if(w<8||h<8)return false;
+    var co=[[0,0],[w-3,0],[0,h-3],[w-3,h-3]],r=0,g=0,b=0,n=0,i,j,o,q;
+    for(q=0;q<4;q++)for(j=0;j<3;j++)for(i=0;i<3;i++){o=((co[q][1]+j)*w+co[q][0]+i)*4;r+=p[o];g+=p[o+1];b+=p[o+2];n++;}
+    r/=n;g/=n;b/=n;
+    function dist(o){var a=p[o]-r,c=p[o+1]-g,d=p[o+2]-b;return Math.sqrt(a*a+c*c+d*d);}
+    for(q=0;q<4;q++)for(j=0;j<3;j++)for(i=0;i<3;i++){if(dist(((co[q][1]+j)*w+co[q][0]+i)*4)>40)return false;}   /* fond non uni : on ne touche à rien */
+    var T=60,N=w*h,vis=new Uint8Array(N),pile=new Int32Array(N),sp=0,x,y,k,enl=0;
+    function pousse(k){if(!vis[k]&&dist(k*4)<=T){vis[k]=1;pile[sp++]=k;}}
+    for(x=0;x<w;x++){pousse(x);pousse((h-1)*w+x);}
+    for(y=0;y<h;y++){pousse(y*w);pousse(y*w+w-1);}
+    while(sp>0){k=pile[--sp];enl++;x=k%w;y=(k-x)/w;
+      if(x>0)pousse(k-1);if(x<w-1)pousse(k+1);if(y>0)pousse(k-w);if(y<h-1)pousse(k+w);}
+    if(enl<N*0.01||enl>N*0.92)return false;
+    for(k=0;k<N;k++){
+      if(vis[k]){p[k*4+3]=0;continue;}
+      x=k%w;y=(k-x)/w;
+      if((x>0&&vis[k-1])||(x<w-1&&vis[k+1])||(y>0&&vis[k-w])||(y<h-1&&vis[k+w])){   /* bord : transparence douce */
+        var d=dist(k*4);if(d<T*1.8)p[k*4+3]=Math.max(0,Math.min(255,Math.round(255*(d-T*0.6)/(T*1.2))));
+      }
+    }
+    return true;
+  }
+  window.LKDETOURER=detourer;
+  /* Les fichiers restent des JPEG (légers) : le fond est retiré À L'AFFICHAGE, en mémoire, une seule fois par image. */
+  var cache={};
+  function jpeg(s){return /^data:image\/jpe?g/i.test(s)||/\.jpe?g(\?|#|$)/i.test(s);}
+  function traiter(img){
+    var src=img.getAttribute('src')||'';
+    if(!src||img.dataset.dt||!jpeg(src))return;
+    img.dataset.dt='1';
+    if(cache[src]!==undefined){if(cache[src]!==src)img.src=cache[src];return;}
+    try{
+      var M=256,k=Math.min(1,M/Math.max(img.naturalWidth||1,img.naturalHeight||1));
+      var w=Math.max(1,Math.round(img.naturalWidth*k)),h=Math.max(1,Math.round(img.naturalHeight*k));
+      var c=document.createElement('canvas');c.width=w;c.height=h;
+      var x=c.getContext('2d');x.drawImage(img,0,0,w,h);
+      var d=x.getImageData(0,0,w,h);
+      if(detourer(d.data,w,h)){x.putImageData(d,0,0);cache[src]=c.toDataURL('image/png');img.src=cache[src];}
+      else cache[src]=src;
+    }catch(e){cache[src]=src;}
+  }
+  document.addEventListener('load',function(e){var i=e.target;if(i&&i.tagName==='IMG')traiter(i);},true);
+  window.LKFOND_IMG=traiter;
+  function poser(src){
+    window.LKIMG=src;
+    var l=document.querySelectorAll('img[data-lk]');
+    for(var i=0;i<l.length;i++){delete l[i].dataset.dt;l[i].src=src;}
+  }
+  if(!window.LKIMG){      /* aucune image trouvée : renard de secours */
+    poser('data:image/svg+xml;charset=utf-8,'+encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text x='50' y='78' font-size='80' text-anchor='middle'>\\ud83e\\udd8a</text></svg>"));
+    return;
+  }
+  poser(window.LKIMG);
+})();
+"""
+
+
+def page_complete():
     """Document HTML complet (chargé une seule fois dans la WebView de Locky)."""
+    _uri, _fond = _core.locky_data_uri()
     return ('<!doctype html><html lang="fr"><head><meta charset="utf-8">'
             '<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">'
             '<style>' + CSS + _pp.CSS + _rp.CSS + _pgp.CSS + _l3.CSS + _at.CSS + _gr.CSS + _et.CSS + _sc.CSS + _pr.CSS + _rap.CSS + '</style></head><body class="m-avatar">' + HTML + _pp.HTML + _rp.HTML + _pgp.HTML + _l3.HTML + _at.HTML + _gr.HTML + _et.HTML + _sc.HTML + _pr.HTML + _rap.HTML +
-            '<script>' + JS + _pp.JS + _rp.JS + _pgp.JS + _l3.JS + _at.JS + _gr.JS + _et.JS + _sc.JS + _pr.JS + _rap.JS + '</script></body></html>').replace('__LOCKY_IMG__', img_uri)
+            '<script>var LKIMG=' + json.dumps(_uri) + ';var LKFOND=' + ('1' if _fond else '0') + ';</script>'
+            '<script>' + JS + _pp.JS + _rp.JS + _pgp.JS + _l3.JS + _at.JS + _gr.JS + _et.JS + _sc.JS + _pr.JS + _rap.JS + '</script><script>' + IMG_JS + '</script></body></html>')

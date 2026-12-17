@@ -12,12 +12,6 @@ import json
 import os
 import time
 
-from kivy.clock import Clock
-from kivy.metrics import dp
-from kivy.uix.boxlayout import BoxLayout
-from kivy.uix.image import Image
-from kivy.uix.label import Label
-from kivy.uix.popup import Popup
 
 import rangs_core as rc
 
@@ -120,7 +114,7 @@ class FonctionsRangs:
             ov.regler_mode("rangm" if mini else "rang")
             ov.js("R.promo(%s)" % json.dumps(info, ensure_ascii=False))
         else:
-            self._promo_kivy(info)
+            self._promo_actif = None                     # WebView pas prête : pas d'animation (pas de fenêtre Kivy de secours)
 
     def _promo_fin(self):
         """Appelé uniquement quand l'utilisateur TOUCHE le popup."""
@@ -151,18 +145,6 @@ class FonctionsRangs:
         ov.regler_mode("rang")
         ov.js("R.promo(%s)" % json.dumps(info, ensure_ascii=False))
 
-    def _promo_kivy(self, info):
-        """Secours sans surcouche (PC) : popup simple avec le badge."""
-        boite = BoxLayout(orientation="vertical", padding=dp(12), spacing=dp(6))
-        if info["b"] and os.path.exists(os.path.join(DOSSIER_APP, info["b"])):
-            boite.add_widget(Image(source=os.path.join(DOSSIER_APP, info["b"])))
-        boite.add_widget(Label(text=f"[b]{info['nom'].upper()}[/b]\n{info['total_rp']} RP", markup=True, font_size="22sp",
-                               size_hint_y=None, height=dp(80)))
-        p = Popup(title="PROMOTION !", content=boite, size_hint=(0.85, 0.6))
-        p.bind(on_dismiss=lambda *a: setattr(self, "_promo_actif", None))
-        p.open()
-        Clock.schedule_once(lambda dt: p.dismiss(), 5)
-
     # ------------------------------------------------------------------ Évolution
     def afficher_sous_menu_evolution(self, instance=None):
         ov = getattr(self, "locky_overlay", None)
@@ -170,8 +152,6 @@ class FonctionsRangs:
             self.locky_signal("evolution")
             ov.pousser(self.locky_donnees())
             ov.regler_mode("evo")
-        else:
-            self.afficher_sous_menu_evolution_legacy(instance)
 
     def rangs_evenement(self, e):
         a = e.get("a")
@@ -179,6 +159,8 @@ class FonctionsRangs:
             self._promo_fin()
         elif a == "evo" and e.get("k") == "open" and e.get("v") in ("clas", "home"):
             self.rangs_charger_classement()
+        elif a == "evo" and e.get("k") == "compte":
+            self._page_compte_requis("voir le classement mondial")
         elif a == "evo" and e.get("k") == "revoir":
             self.rangs_revoir(e.get("i", -1))
         elif a == "evo_cfg":
@@ -191,12 +173,12 @@ class FonctionsRangs:
         if time.time() - self._clas_t < 20 and not force:
             return
         if not getattr(self, "jeton_compte", ""):
-            self._classement = {"hors_ligne": True}
+            self._classement = {"hors_ligne": True, "motif": "compte" if self.en_ligne else "reseau"}
             return
         self._clas_t = time.time()
         self.api_cache("/api/classement", "classement_rangs",
                        ok=lambda r, hors, t: (self._clas_ok(r), self._classement.update({"copie": self._date_courte(t) if hors else ""})),
-                       err=lambda m: setattr(self, "_classement", {"hors_ligne": True}), timeout=8)
+                       err=lambda m: setattr(self, "_classement", {"hors_ligne": True, "motif": "compte" if ("connexion requise" in str(m).lower() or "session" in str(m).lower()) else ("reseau" if not self.en_ligne else "serveur")}), timeout=8)
 
     def _clas_ok(self, r):
         index = rc.indexer_badges(os.path.join(DOSSIER_APP, "badges"))

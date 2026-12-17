@@ -347,12 +347,6 @@ class FonctionsRaccourci:
         """L'icône doit-elle être visible maintenant ?"""
         if not (self.reglage("raccourci_calc") and self.reglage("carte_calculatrice")):
             return False
-        m = getattr(self, "mascotte", None)
-        if m is None or m.get_root_window() is None or m.parent is not getattr(self, "root_layout", None):
-            return False                                  # intro / écran où le plateau principal n'est pas affiché
-        from locky_ui import popup_ouvert
-        if popup_ouvert():
-            return False                                  # une fenêtre (Popup) est ouverte : elle passe avant
         try:
             if not self.calculatrice_permise()[0]:
                 return False                              # interdite pendant les défis de calcul mental

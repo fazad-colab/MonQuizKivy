@@ -32,14 +32,11 @@ from kivy.network.urlrequest import UrlRequest
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.button import Button as _KButton
 from kivy.uix.label import Label
-from kivy.uix.popup import Popup
 from kivy.uix.scrollview import ScrollView
 from kivy.uix.textinput import TextInput
 from kivy.utils import platform
 
 from android_math_webview import AndroidMathWebView
-from latex_utils import latex_vers_texte
-from moteur_quiz import PROGRESSION_OFFICIELLE, CLASSES
 
 try:
     import certifi
@@ -49,7 +46,7 @@ except Exception:  # pragma: no cover
 
 DOSSIER = os.path.dirname(os.path.abspath(__file__))
 URL_PAR_DEFAUT = "https://fazadnassur.pythonanywhere.com/"
-from reseau_utils import MSG_PANNE, texte_propre, est_panne_serveur
+from reseau_utils import texte_propre, est_panne_serveur
 LETTRES = "ABCDEFGH"
 
 # ---------------------------------------------------------------- palette « dark web »
@@ -280,11 +277,6 @@ class FonctionsEnLigne:
         except Exception:
             pass
 
-    def basculer_sons(self):
-        SoundManager.actif = not SoundManager.actif
-        self._sauver_prefs_reseau()
-        self.toast("Sons d'interaction " + ("activés" if SoundManager.actif else "coupés"))
-
     # --------------------------------------------------------------- réseau
     def url_api(self, chemin):
         return self.url_serveur.rstrip("/") + chemin
@@ -395,6 +387,11 @@ class FonctionsEnLigne:
             return
         if connecte:
             self._montrer_banner(False)
+            try:                                                # la fenêtre « Connexion Internet » n'a plus lieu d'être
+                if self._page_courante_active and self._page_courante_titre() == "Connexion Internet":
+                    self.page_retour_ou_fermer()
+            except Exception as ex:
+                print("fermeture fenêtre réseau :", ex)
             if avant is False:
                 SoundManager.play("connexion")
                 self.toast("Connexion rétablie")
@@ -414,7 +411,7 @@ class FonctionsEnLigne:
             self._montrer_banner(True)
             SoundManager.play("deconnexion")
             if avant is None:
-                Clock.schedule_once(lambda dt: self._popup_hors_ligne(), 1.5)
+                Clock.schedule_once(lambda dt: self._popup_hors_ligne(), 5.0)     # laisse le temps aux premiers réessais (serveur qui se réveille)
 
     def _montrer_banner(self, afficher):
         if afficher and not getattr(self, "reglage", lambda k: True)("alerte_reseau"):
@@ -439,21 +436,6 @@ class FonctionsEnLigne:
             print("Réglages internet :", e)
             self.toast("Ouvre les paramètres du téléphone → Réseau")
 
-    def _popup_hors_ligne(self):
-        if self.en_ligne:
-            return
-        if getattr(self, "serveur_panne", False):             # Internet fonctionne : c'est le serveur qui est en panne
-            self.toast(MSG_PANNE)
-            return
-        c = BoxLayout(orientation="vertical", padding=dp(14), spacing=dp(10))
-        c.add_widget(etiquette("Tu n'as pas de connexion Internet.\n\nTu peux jouer hors-ligne (entraînement, examen, "
-                               "multijoueur sur le même téléphone). Pour le classement, les salles en ligne et le "
-                               "mode classe, active tes données mobiles ou le Wi-Fi.", taille="15sp"))
-        p = self._popup("Connexion Internet", c, (0.9, 0.55))
-        c.add_widget(bouton("Activer Internet", VERT, lambda: (p.dismiss(), self.ouvrir_reglages_internet()), neon=VERT))
-        c.add_widget(bouton("Continuer hors-ligne", PANEL2, p.dismiss))
-        p.open()
-
     def exiger_en_ligne(self):
         """True si on peut utiliser les fonctions en ligne ; sinon explique pourquoi."""
         if not self.en_ligne:
@@ -466,14 +448,6 @@ class FonctionsEnLigne:
             self.toast("Crée d'abord ton profil")
             return False
         return True
-
-    # ------------------------------------------------------------ popups/toast
-    def _popup(self, titre, contenu, taille=(0.9, 0.6), fermable=True):
-        p = Popup(title=titre, content=contenu, size_hint=taille, auto_dismiss=fermable, title_color=CYAN,
-                  separator_color=CYAN, background="", background_color=(0.04, 0.03, 0.1, 0.98), title_size="17sp")
-        AndroidMathWebView.masquer_tous()
-        p.bind(on_dismiss=lambda *a: AndroidMathWebView.afficher_tous())
-        return p
 
     def toast(self, msg, duree=2.0):
         lb = Label(text=msg, font_size="14sp", bold=True, size_hint=(None, None), color=(1, 1, 1, 1))
@@ -507,10 +481,6 @@ class FonctionsEnLigne:
         SoundManager.play("notif")
         self.toast(f"Identifiant {ident} copié ✔")
 
-    def bouton_copier_id(self, h=50):
-        return bouton(f"Copier mon identifiant : {getattr(self, 'identifiant_joueur', '')}", PANEL2, self.copier_identifiant,
-                      h=h, font="15sp")
-
     # ----------------------------------------------------------- consentement
     def _verifier_consentement(self, dt):
         if self.consentement is not None:
@@ -519,30 +489,6 @@ class FonctionsEnLigne:
             Clock.schedule_once(self._verifier_consentement, 4.0)
             return
         self.demander_consentement()
-
-    def demander_consentement(self, forcer=False):
-        c = BoxLayout(orientation="vertical", padding=dp(12), spacing=dp(8))
-        c.add_widget(etiquette(
-            "Pour le classement, la recherche de joueurs, les salles en ligne et le mode classe, l'application "
-            "enregistre sur le serveur : ton identifiant, ton prénom/pseudo, ta classe, ton niveau, ton âge et ton sexe "
-            "(si renseignés), tes points, ta progression par chapitre et ta dernière connexion.\n\n"
-            "Ces données servent au jeu et à améliorer l'application. Seuls ton prénom, ta classe, ton grade et tes "
-            "statistiques sont visibles par les autres joueurs. Tu peux effacer tes données en ligne à tout moment "
-            "dans Paramètres.", taille="13sp", align="left"))
-        p = self._popup("Tes données", c, (0.94, 0.8), fermable=False)
-
-        def choisir(ok_):
-            self.consentement = ok_
-            self._sauver_prefs_reseau()
-            p.dismiss()
-            if ok_:
-                self.synchroniser_profil(force=True)
-                self.toast("Merci ! Fonctions en ligne activées")
-            else:
-                self.toast("Mode hors-ligne uniquement")
-        c.add_widget(bouton("J'accepte", VERT, lambda: choisir(True), neon=VERT))
-        c.add_widget(bouton("Je refuse (hors-ligne seulement)", PANEL2, lambda: choisir(False)))
-        p.open()
 
     def synchroniser_profil(self, force=False):
         """Envoie le profil au serveur (uniquement si connecté ET consentement donné)."""
@@ -579,25 +525,6 @@ class FonctionsEnLigne:
         except Exception as ex:
             print("alignement profil :", ex)
 
-    def supprimer_mes_donnees_en_ligne(self):
-        if not self.en_ligne:
-            self._popup_hors_ligne()
-            return
-        c = BoxLayout(orientation="vertical", padding=dp(12), spacing=dp(8))
-        c.add_widget(etiquette("Effacer définitivement ton profil du serveur (classement, statistiques en ligne) ?\n"
-                               "Tes données restent sur ce téléphone.", taille="15sp"))
-        p = self._popup("Supprimer mes données en ligne", c, (0.88, 0.5))
-
-        def go():
-            p.dismiss()
-            self.api("/api/joueur/supprimer", {"identifiant": self.identifiant_joueur},
-                     ok=lambda r: (setattr(self, "consentement", False), self._sauver_prefs_reseau(),
-                                   self.toast("Données en ligne supprimées")),
-                     err=lambda m: self.toast("Échec : " + str(m)))
-        c.add_widget(bouton("Oui, supprimer", ROUGE, go, neon=ROUGE))
-        c.add_widget(bouton("Annuler", PANEL2, p.dismiss))
-        p.open()
-
     # ================================================================ écrans
     def _ecran(self, titre, texte="", ratio_texte=0.2, garder_poll=False):
         """Prépare l'écran standard de l'application (réutilise info_label / question_label)."""
@@ -628,261 +555,7 @@ class FonctionsEnLigne:
     # ------------------------------------------------------------ hub multijoueur
     def afficher_hub_multijoueur(self, instance=None):
         self.locky_signal("hub_multi")
-        if self.page_hub():
-            return
-        self._ecran("Multijoueur & Classe", "Choisis comment jouer :\n• sur le même téléphone (limité)\n"
-                    "• en ligne, chacun sur son téléphone (sans limite)\n• en classe avec le professeur")
-        L = self.interaction_layout
-        L.add_widget(bouton("Même téléphone (2 à 4 joueurs)", PANEL2, lambda: self.afficher_sous_menu_joueurs(None)))
-        L.add_widget(bouton("Salle en ligne : créer", PANEL2, lambda: self.afficher_config_salon("duel"), neon=MAG))
-        L.add_widget(bouton("Salle en ligne : rejoindre avec un code", PANEL2, lambda: self.afficher_rejoindre_salon("duel"), neon=MAG))
-        L.add_widget(bouton("MODE CLASSE — Professeur (hôte)", PANEL2, lambda: self.afficher_config_salon("classe"), neon=VERT))
-        L.add_widget(bouton("MODE CLASSE — Élève (code du prof)", PANEL2, lambda: self.afficher_rejoindre_salon("classe"), neon=VERT))
-        L.add_widget(bouton("Joueurs : recherche, en ligne, classement", PANEL2, lambda: self.afficher_module_joueurs(), neon=AMBRE))
-        L.add_widget(self._retour_accueil_btn())
-        self._fixer_hauteur()
-
-    # ------------------------------------------------------------ module Joueurs
-    def afficher_module_joueurs(self, instance=None, onglet="recherche", requete=""):
-        self._ecran("Joueurs & Statistiques", "", 0.12)
-        L = self.interaction_layout
-        ligne = BoxLayout(size_hint=(1, None), height=dp(46), spacing=dp(6))
-        for nom, cle, col in (("Recherche", "recherche", CYAN), ("En ligne", "en_ligne", VERT), ("Classement", "classement", AMBRE)):
-            ligne.add_widget(bouton(nom, PANEL2 if onglet != cle else PANEL, lambda c=cle: self.afficher_module_joueurs(None, c), h=46,
-                                    font="14sp", neon=col))
-        L.add_widget(ligne)
-        L.add_widget(bouton("Mes statistiques (ce téléphone)", PANEL2, lambda: self.afficher_tableau_de_bord_stats(None), h=44, font="14sp"))
-        L.add_widget(self.bouton_copier_id(44))
-
-        if not self.en_ligne and onglet == "classement" and self.cache_get("classement_joueurs")[0] is not None:
-            donnees, t = self.cache_get("classement_joueurs")              # hors ligne : dernière copie du classement
-            L.add_widget(etiquette(self.bandeau_hors_ligne(t=t), taille="13sp", couleur=(1, 0.75, 0.3, 1)))
-            zone = BoxLayout(orientation="vertical", size_hint=(1, None), spacing=dp(6))
-            L.add_widget(zone)
-            self._remplir_joueurs(zone, donnees.get("classement", []), "Top 20 (copie enregistrée)")
-            L.add_widget(self._retour_accueil_btn())
-            self._fixer_hauteur()
-            return
-        if not self.exiger_en_ligne():
-            L.add_widget(etiquette("Connecte-toi à Internet et accepte le partage de données pour voir les autres joueurs.", taille="14sp"))
-            L.add_widget(self._retour_accueil_btn())
-            self._fixer_hauteur()
-            return
-
-        zone = BoxLayout(orientation="vertical", size_hint=(1, None), spacing=dp(6))
-        if onglet == "recherche":
-            inp = champ("Identifiant (ex : id123456) ou prénom", texte=requete)
-            L.add_widget(inp)
-            L.add_widget(bouton("Rechercher", VERT, lambda: self._chercher_joueurs(inp.text.strip(), zone), h=46, neon=VERT))
-            if requete:
-                self._chercher_joueurs(requete, zone)
-        elif onglet == "en_ligne":
-            self.api("/api/joueurs/en_ligne", ok=lambda r: self._remplir_joueurs(zone, r.get("joueurs", []),
-                     f"{r.get('nombre', 0)} joueur(s) en ligne"), err=lambda m: self._msg_zone(zone, "Erreur : " + str(m)))
-        else:
-            self.api_cache("/api/classement", "classement_joueurs",
-                           ok=lambda r, hors, t: self._remplir_joueurs(zone, r.get("classement", []), "Top 20" + (" (copie enregistrée)" if hors else "")),
-                           err=lambda m: self._msg_zone(zone, "Erreur : " + str(m)))
-        L.add_widget(zone)
-        L.add_widget(self._retour_accueil_btn())
-        self._msg_zone(zone, "Chargement…" if onglet != "recherche" else "")
-
-    def _msg_zone(self, zone, msg):
-        zone.clear_widgets()
-        zone.height = dp(40) if msg else 0
-        if msg:
-            zone.add_widget(etiquette(msg, h=36, taille="14sp"))
-        self._fixer_hauteur(0)
-
-    def _chercher_joueurs(self, q, zone):
-        if len(q) < 2:
-            self._msg_zone(zone, "Tape au moins 2 caractères")
-            return
-        self._msg_zone(zone, "Recherche…")
-        self.api("/api/joueurs/recherche?q=" + quote(q),
-                 ok=lambda r: self._remplir_joueurs(zone, r.get("joueurs", []), "Aucun joueur trouvé" if not r.get("joueurs") else ""),
-                 err=lambda m: self._msg_zone(zone, "Erreur : " + str(m)))
-
-    def _remplir_joueurs(self, zone, joueurs, titre):
-        zone.clear_widgets()
-        h = 0
-        if titre:
-            zone.add_widget(etiquette(titre, h=30, taille="14sp", couleur=CYAN))
-            h += dp(36)
-        for j in joueurs:
-            point = "[color=22ff88]●[/color]" if j.get("en_ligne") else "[color=777799]●[/color]"
-            b = bouton("", PANEL, None, h=58, font="14sp", neon=VERT if j.get("en_ligne") else (0.4, 0.4, 0.6, 1))
-            b.markup = True
-            b.text = f"{point} [b]{j.get('nom', '?')}[/b]  ({j.get('identifiant')})\n{j.get('grade', '')} — {j.get('points_rang', 0)} PR — {j.get('classe', '')}"
-            b.bind(on_release=lambda *_, i=j.get("identifiant"): self.afficher_profil_joueur(i))
-            zone.add_widget(b)
-            h += dp(64)
-        zone.height = h
-        self._fixer_hauteur(0)
-
-    def afficher_profil_joueur(self, ident):
-        self._ecran("Fiche joueur", "Chargement…", 0.12)
-        L = self.interaction_layout
-
-        def affiche(p):
-            self.question_label.text = ""
-            st = p.get("stats_chapitres", {})
-            classes = sorted(((v[0] / v[1], k, v) for k, v in st.items() if v and v[1] >= 3), reverse=True)
-            forts = ", ".join(k for _, k, _ in classes[:3]) or "—"
-            faibles = ", ".join(k for _, k, _ in classes[-3:][::-1]) if len(classes) > 3 else "—"
-            etat = "[color=22ff88]● en ligne[/color]" if p.get("en_ligne") else "[color=8888aa]● hors-ligne[/color]"
-            L.clear_widgets()
-            L.add_widget(etiquette(
-                f"[size=22sp][b]{p.get('nom', '?')}[/b][/size]   {etat}\n[color=00f0ff]{p.get('identifiant')}[/color]\n\n"
-                f"Grade : [b]{p.get('grade', '')}[/b]   ({p.get('points_rang', 0)} PR)\n"
-                f"Classe : {p.get('classe', '—')}    Niveau profil : {p.get('niveau_profil', 1)}\n"
-                f"Parties : {p.get('parties', 0)}    Questions : {p.get('total', 0)}\n"
-                f"Précision : [b]{p.get('precision', 0)} %[/b]    Série : {p.get('serie_jours', 0)} jour(s)\n"
-                f"Points forts : {forts}\nÀ travailler : {faibles}\n"
-                f"Dernière connexion : {p.get('derniere_connexion', '—')}", taille="15sp", markup=True, align="left"))
-            L.add_widget(bouton("Copier cet identifiant", PANEL2, lambda: (Clipboard.copy(p.get("identifiant", "")), self.toast("Copié ✔")), h=46))
-            L.add_widget(bouton("« Retour aux joueurs", ROUGE, lambda: self.afficher_module_joueurs(None), neon=ROUGE))
-            self._fixer_hauteur()
-        self.api("/api/joueur/" + str(ident), ok=affiche,
-                 err=lambda m: setattr(self.question_label, "text", "Joueur introuvable"))
-        L.add_widget(bouton("« Retour", ROUGE, lambda: self.afficher_module_joueurs(None), neon=ROUGE))
-        self._fixer_hauteur()
-
-    # ------------------------------------------------------------ réglage serveur
-    def afficher_reglage_serveur(self, instance=None):
-        self._ecran("Serveur", "Adresse du serveur.\nInternet : adresse par défaut.\nClasse sans Internet : le professeur lance "
-                    "le serveur sur un PC/téléphone relié au même Wi-Fi, ex : http://192.168.1.20:5000", 0.3)
-        L = self.interaction_layout
-        inp = champ("https://...", texte=self.url_serveur)
-        L.add_widget(inp)
-
-        def tester():
-            self.url_serveur = inp.text.strip().rstrip("/") or URL_PAR_DEFAUT
-            self.api("/api/ping", ok=lambda r: self.toast("Serveur joignable ✔"), err=lambda m: self.toast(str(m) if est_panne_serveur(m) else "Injoignable : " + str(m)))
-
-        def enregistrer():
-            self.url_serveur = inp.text.strip().rstrip("/") or URL_PAR_DEFAUT
-            self._sauver_prefs_reseau()
-            self.toast("Serveur enregistré")
-            self._ping_reseau(0)
-        L.add_widget(bouton("Tester", PANEL2, tester))
-        L.add_widget(bouton("Enregistrer", VERT, enregistrer, neon=VERT))
-        L.add_widget(bouton("Adresse par défaut", PANEL2, lambda: setattr(inp, "text", URL_PAR_DEFAUT)))
-        L.add_widget(self._retour_accueil_btn())
-        self._fixer_hauteur()
-
-    # ================================================================ salles
-    def afficher_config_salon(self, type_):
-        if not self.exiger_en_ligne():
-            return
-        prof = type_ == "classe"
-        self._ecran("Mode Classe — Professeur" if prof else "Créer une salle en ligne",
-                    "Personnalise la session puis lance la salle.\nLes élèves rejoignent avec le code." if prof
-                    else "Choisis les réglages. Tes amis rejoignent avec le code (tu joues aussi).", 0.16)
-        cfg = {"classe": self.classe_utilisateur if self.classe_utilisateur in CLASSES else "3ème", "chapitres": [],
-               "nb_questions": 10, "temps_par_question": 30, "avance": "manuel", "bonus_vitesse": True,
-               "points_bonne": 100, "calculatrice": True}
-        L = self.interaction_layout
-
-        zone_chap = BoxLayout(orientation="vertical", size_hint=(1, None), spacing=dp(4))
-
-        def rebuild_chapitres():
-            zone_chap.clear_widgets()
-            chaps = PROGRESSION_OFFICIELLE.get(cfg["classe"], [])
-            zone_chap.add_widget(etiquette(f"Chapitres ({len(cfg['chapitres']) or 'tous'} sélectionné(s))", h=26, taille="13sp", couleur=CYAN))
-            for ch in chaps:
-                actif = ch in cfg["chapitres"]
-                zone_chap.add_widget(bouton(("✔ " if actif else "") + ch, PANEL if actif else PANEL2,
-                                            lambda c=ch: (cfg["chapitres"].remove(c) if c in cfg["chapitres"] else cfg["chapitres"].append(c),
-                                                          rebuild_chapitres()), h=38, font="13sp", neon=VERT if actif else CYAN))
-            zone_chap.height = dp(32) + dp(42) * len(chaps)
-            self._fixer_hauteur()
-
-        def choisir_classe(c):
-            cfg["classe"], cfg["chapitres"] = c, []
-            maj_classes()
-            rebuild_chapitres()
-
-        zone_classes = BoxLayout(orientation="vertical", size_hint=(1, None), spacing=dp(4))
-
-        def maj_classes():
-            zone_classes.clear_widgets()
-            zone_classes.add_widget(etiquette("Classe", h=26, taille="13sp", couleur=CYAN))
-            ligne1, ligne2 = BoxLayout(spacing=dp(4), size_hint=(1, None), height=dp(38)), BoxLayout(spacing=dp(4), size_hint=(1, None), height=dp(38))
-            for i, c in enumerate(CLASSES):
-                (ligne1 if i < 4 else ligne2).add_widget(bouton(c, PANEL if c == cfg["classe"] else PANEL2, lambda c=c: choisir_classe(c),
-                                                                h=38, font="12sp", neon=MAG if c == cfg["classe"] else CYAN))
-            zone_classes.add_widget(ligne1)
-            zone_classes.add_widget(ligne2)
-            zone_classes.height = dp(26 + 38 * 2 + 12)
-            self._fixer_hauteur()
-
-        L.add_widget(zone_classes)
-        L.add_widget(zone_chap)
-
-        def cycle(libelle, cle, valeurs, fmt):
-            b = bouton("", PANEL2, None, h=44, font="14sp")
-
-            def maj():
-                b.text = f"{libelle} : {fmt(cfg[cle])}"
-
-            def clic():
-                i = valeurs.index(cfg[cle]) if cfg[cle] in valeurs else -1
-                cfg[cle] = valeurs[(i + 1) % len(valeurs)]
-                maj()
-            b.bind(on_release=lambda *_: clic())
-            maj()
-            return b
-        L.add_widget(cycle("Nombre de questions", "nb_questions", [5, 10, 15, 20, 30], str))
-        L.add_widget(cycle("Temps par question", "temps_par_question", [0, 15, 20, 30, 45, 60, 90], lambda v: "illimité" if v == 0 else f"{v} s"))
-        L.add_widget(cycle("Passage à la suivante", "avance", ["manuel", "auto"], lambda v: "par le professeur" if v == "manuel" and prof else ("manuel" if v == "manuel" else "automatique")))
-        L.add_widget(cycle("Bonus de rapidité", "bonus_vitesse", [True, False], lambda v: "oui" if v else "non"))
-        L.add_widget(cycle("Points par bonne réponse", "points_bonne", [50, 100, 200], str))
-        L.add_widget(cycle("Calculatrice", "calculatrice", [True, False], lambda v: "autorisée" if v else "interdite"))
-
-        def creer():
-            corps = {"type": type_, "hote_id": self.identifiant_joueur, "hote_nom": self.nom_utilisateur,
-                     "config": {**cfg, "difficulte": self.determiner_rang_et_details()[3], "hote_joue": not prof,
-                                "titre": f"Classe de {self.nom_utilisateur}" if prof else ""}}
-            self.api("/api/salon/creer", corps, timeout=10,
-                     ok=lambda r: self._salon_demarrer(r["code_pin"], "hote", type_, {**r.get("config", cfg), "calculatrice": cfg["calculatrice"]}),
-                     err=lambda m: self.toast("Création impossible : " + str(m)))
-        L.add_widget(bouton("Créer la salle", VERT, creer, h=54, neon=VERT))
-        L.add_widget(self._retour_accueil_btn("« Retour", lambda: self.afficher_hub_multijoueur()))
-        maj_classes()
-        rebuild_chapitres()
-
-    def afficher_rejoindre_salon(self, type_):
-        if not self.exiger_en_ligne():
-            return
-        self._ecran("Rejoindre " + ("la classe" if type_ == "classe" else "une salle"), "Entre le code à 6 chiffres donné par l'hôte :", 0.2)
-        L = self.interaction_layout
-        inp = champ("Code à 6 chiffres", h=60)
-        inp.input_filter = "int"
-        inp.halign = "center"
-        L.add_widget(inp)
-
-        def go():
-            code = inp.text.strip()
-            if len(code) != 6:
-                self.toast("Le code contient 6 chiffres")
-                return
-            self.api("/api/salon/rejoindre", {"code_pin": code, "identifiant": self.identifiant_joueur, "nom": self.nom_utilisateur},
-                     ok=lambda r: self._salon_demarrer(code, "joueur", r.get("type", type_), r.get("config", {}), r.get("hote", "")),
-                     err=lambda m: self.toast("Impossible : " + str(m)))
-        L.add_widget(bouton("Rejoindre", VERT, go, h=54, neon=VERT))
-        L.add_widget(self._retour_accueil_btn("« Retour", lambda: self.afficher_hub_multijoueur()))
-        self._fixer_hauteur()
-
-    # ------------------------------------------------------------- cycle d'une salle
-    def _salon_demarrer(self, code, role, type_, cfg, hote_nom=""):
-        self.locky_signal("salle_attente")
-        self._ecran("Salle " + code, "Connexion à la salle…", 0.2)
-        self.interaction_layout.add_widget(self._retour_accueil_btn("« Retour", self.quitter_salon))   # jamais bloqué si la connexion échoue
-        self.salon = {"code": code, "role": role, "type": type_, "cfg": cfg, "vue": None, "index_affiche": -1,
-                      "hote_nom": hote_nom, "stats_envoyees": False, "a_repondu": False, "widgets": {}}
-        self._poll_salon = Clock.schedule_interval(self._salon_poll, 1.2)
-        self._salon_poll(0)
+        self.page_hub()
 
     def _arreter_poll_salon(self):
         if getattr(self, "_poll_salon", None):
@@ -920,34 +593,6 @@ class FonctionsEnLigne:
                 self._arreter_poll_salon()
                 self._vue_fin(res)
 
-    # -- salle d'attente ------------------------------------------------------
-    def _vue_attente(self, res):
-        s = self.salon
-        s["vue"] = "attente"
-        hote = s["role"] == "hote"
-        self._ecran("Salle " + s["code"], "", 0.12, garder_poll=True)
-        L = self.interaction_layout
-        L.add_widget(etiquette(f"[size=16sp]Code de la salle[/size]\n[size=44sp][b][color=00f0ff]{s['code']}[/color][/b][/size]", h=110, markup=True))
-        L.add_widget(bouton("Copier le code", PANEL2, lambda: (Clipboard.copy(s["code"]), self.toast("Code copié ✔")), h=44))
-        s["widgets"]["parts"] = etiquette("", taille="15sp")
-        L.add_widget(s["widgets"]["parts"])
-        if hote:
-            L.add_widget(bouton("Lancer la session", VERT, lambda: self._salon_action("lancer"), h=56, neon=VERT))
-        else:
-            L.add_widget(etiquette("En attente du lancement par l'hôte…", h=40, couleur=CYAN))
-        L.add_widget(self._retour_accueil_btn("Quitter la salle", self.quitter_salon))
-        self._fixer_hauteur()
-
-    def _maj_attente(self, res):
-        w = self.salon["widgets"].get("parts")
-        if not w:
-            return
-        noms = [p["nom"] or p["identifiant"] for p in res.get("participants", [])]
-        if self.salon["role"] == "hote":
-            w.text = f"{res.get('nombre_eleves', 0)} participant(s) connecté(s)\n" + ("\n".join(noms[:30]) if noms else "—")
-        else:
-            w.text = f"{res.get('nombre_eleves', 0)} participant(s) dans la salle\nHôte : {self.salon.get('hote_nom', '')}"
-
     def _salon_action(self, action):
         s = self.salon
         self.api(f"/api/salon/{s['code']}/{action}", {"hote_id": self.identifiant_joueur},
@@ -956,6 +601,7 @@ class FonctionsEnLigne:
     # -- question ---------------------------------------------------------------
     def _vue_question(self, res):
         self.locky_signal("salle_question", n=res.get("index_q", 0) + 1)
+        self.page_fermer()                              # la question remplace la salle d'attente (page)
         s = self.salon
         s["vue"] = "question"
         s["index_affiche"] = res["index_q"]
@@ -1034,57 +680,3 @@ class FonctionsEnLigne:
                       for p in res.get("participants", [])]
             w["liste"].markup = True
             w["liste"].text = "\n".join(lignes[:40])
-
-    # -- fin : tableau des scores pour tout le monde ------------------------------
-    def _vue_fin(self, res):
-        self.locky_signal("salle_fin")
-        s = self.salon
-        s["vue"] = "fin"
-        self.chrono_label.text = ""
-        classement = res.get("classement", [])
-        mon = next((c for c in classement if c["identifiant"] == self.identifiant_joueur), None)
-        podium = mon and mon["rang"] <= 3
-        SoundManager.play("victoire" if podium else "notif")
-        self._ecran("Tableau des scores", "", 0.12, garder_poll=True)
-        L = self.interaction_layout
-        L.add_widget(etiquette("[size=20sp][b]CLASSEMENT FINAL[/b][/size]", h=40, markup=True, couleur=AMBRE))
-        medailles = {1: "🥇", 2: "🥈", 3: "🥉"}
-        for c in classement[:50]:
-            moi = c["identifiant"] == self.identifiant_joueur
-            col = "00f0ff" if moi else "e9eaff"
-            L.add_widget(etiquette(f"[color={col}]{medailles.get(c['rang'], str(c['rang']) + '.')}  [b]{c['nom'] or c['identifiant']}[/b]"
-                                   f"{'  (toi)' if moi else ''} — {c['score']} pts[/color]", h=34, markup=True, taille="16sp", align="left"))
-        if s["role"] == "hote":
-            L.add_widget(bouton("Détails des réponses (professeur)", PANEL2, self.afficher_details_reponses, neon=AMBRE))
-            if not s["stats_envoyees"]:
-                s["stats_envoyees"] = True
-                self.api(f"/api/salon/{s['code']}/cloturer_stats", {"hote_id": self.identifiant_joueur})
-        L.add_widget(self._retour_accueil_btn("Retour au multijoueur", self.quitter_salon))
-        self._fixer_hauteur()
-        self.points_de_rang += 2 if mon else 0
-        self.sauvegarder_donnees_locales()
-        self.synchroniser_profil()
-
-    def afficher_details_reponses(self):
-        """Réservé à l'hôte : qui a répondu quoi, temps, taux de réussite par question."""
-        s = self.salon
-        if not s or s["role"] != "hote":
-            return
-
-        def affiche(res):
-            cartes = []
-            for q in res["questions"]:
-                taux = q["taux_reussite"]
-                corps = [f"{q['enonce']}", "", f"Bonne réponse : {q['bonne_reponse']}   (réussite : {'—' if taux is None else str(taux) + ' %'})", ""]
-                for r in q["reponses"]:
-                    corps.append(("✔ " if r["correct"] else "✘ ") + f"{r['nom']} : {r['choix_texte'] or '—'}  ({r['temps_ms'] / 1000:.1f}s)")
-                cartes.append((f"Question {q['index'] + 1}", "\n".join(corps), ""))
-            contenu = BoxLayout(orientation="vertical", spacing=dp(6))
-            web = AndroidMathWebView(size_hint=(1, 1), sous_entete=False)       # dans un popup : pas de limite d'en-tête
-            web.set_document("Réponses des élèves", cartes)
-            contenu.add_widget(web)
-            p = self._popup("Réponses des élèves", contenu, (0.96, 0.85))
-            contenu.add_widget(bouton("« Fermer", ROUGE, p.dismiss, h=46, neon=ROUGE))
-            p.open()
-        self.api(f"/api/salon/{s['code']}/resultats?id={self.identifiant_joueur}", ok=affiche,
-                 err=lambda m: self.toast("Erreur : " + str(m)), timeout=8)

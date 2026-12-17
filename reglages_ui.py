@@ -34,9 +34,6 @@ REGLAGES = [
     ("locky_messages", "Locky", "🦊", "Messages de Locky", "Les bulles de conseils et d'encouragements de la mascotte.", True),
     ("raccourci_calc", "Confort & batterie", "🔥", "Raccourci calculatrice (icône colorée)",
      "Petite icône qui brille sur le bord gauche de l'écran. Un toucher ouvre la calculatrice ; en primaire, une fenêtre flottante (bâtonnets en CP, opérations posées du CE1 au CM2) s'ouvre PAR-DESSUS ton défi, sans le quitter.", True),
-    ("fond_anime", "Confort & batterie", "☁️", "Animation du fond (nuages)",
-     "Désactive-la pour économiser la batterie sur un téléphone lent.", True),
-    ("intro", "Confort & batterie", "🎬", "Vidéo d'introduction", "Joue l'intro à chaque ouverture de l'appli.", True),
     ("bouton_id", "Confort & batterie", "🆔", "Bouton « ID copier » en haut", "Raccourci pour copier ton identifiant.", True),
     ("alerte_reseau", "Réseau", "📶", "Alerte « Pas de connexion Internet »",
      "Bandeau rouge quand le téléphone est hors ligne. Les fonctions en ligne restent désactivées sans Internet.", True),
@@ -142,7 +139,7 @@ class FonctionsReglages:
         if cle == "locky_messages":
             self.locky_cfg["messages"] = valeur
             if not valeur:
-                self.mascotte.bulle_label.text = ""
+                self.locky_dire("")
             self.sauvegarder_donnees_locales()
         elif cle == "rappels":
             cfg = self._rap_lire()

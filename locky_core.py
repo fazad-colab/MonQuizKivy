@@ -8,9 +8,10 @@ locky_core.py — logique de Locky, SANS dépendance à Kivy (donc testable part
  * règles d'autorisation de la calculatrice
  * petit évaluateur sûr (ast) pour la calculatrice de secours sur PC
 """
-import ast
+import base64
 import datetime
 import math
+import os
 import random
 import time
 
@@ -135,9 +136,6 @@ class MessagesLocky:
         self.serie_ko = 0
         self.dernier_texte = ""
 
-    def reinit_series(self):
-        self.serie_ko = 0
-
     def choisir(self, evt, freq="normal", **kw):
         if evt == "bonne":
             self.serie_ko = 0
@@ -177,67 +175,42 @@ _FONCTIONS.update({"ln": math.log, "log": math.log10, "abs": abs, "cbrt": lambda
 _CONST = {"pi": math.pi, "e": math.e, "phi": (1 + 5 ** 0.5) / 2}
 
 
-def calcul_python(expression, mode_angle="DEG", ans=0.0):
-    """Évalue une expression de calculatrice sans eval(). Lève ValueError en cas d'erreur."""
-    s = (expression or "").replace("×", "*").replace("÷", "/").replace("−", "-").replace("^", "**") \
-        .replace("π", "pi").replace("φ", "phi").replace("√", "sqrt").replace(";", ",")
-    import re
-    s = re.sub(r"(\d+(?:\.\d+)?)%", r"(\1/100)", s)
-    s = re.sub(r"(\d+)!", r"factorial(\1)", s)
+# ------------------------------------------------------------------ image de Locky (png, webp, jpg, jpeg)
+_DOSSIER = os.path.dirname(os.path.abspath(__file__))
+_EXTS = (".jpg", ".jpeg", ".webp", ".png")                  # ordre de préférence : le JPEG d'abord (léger)
+_MIMES = {".png": "image/png", ".webp": "image/webp", ".jpg": "image/jpeg", ".jpeg": "image/jpeg"}
+
+
+def chemin_locky():
+    """Chemin de l'image de Locky : badges/locky.(png|webp|jpg|jpeg), sinon locky.* à côté du programme. '' si absente."""
+    trouves = {}
+    for dossier in (os.path.join(_DOSSIER, "badges"), _DOSSIER):
+        try:
+            noms = os.listdir(dossier)
+        except Exception:
+            continue
+        for nom in noms:
+            base, ext = os.path.splitext(nom)
+            if base.lower() == "locky" and ext.lower() in _EXTS:
+                trouves.setdefault(ext.lower(), os.path.join(dossier, nom))
+        if trouves:
+            break
+    for ext in _EXTS:
+        if ext in trouves:
+            return trouves[ext]
+    return ""
+
+
+def locky_data_uri():
+    """(data_uri, a_fond) : l'image de Locky intégrée à la page (aucun accès fichier nécessaire dans la WebView).
+    a_fond = True pour un JPEG (pas de transparence : la page retire alors le fond uni). ('', False) si introuvable."""
+    chemin = chemin_locky()
+    if not chemin:
+        return "", False
     try:
-        arbre = ast.parse(s, mode="eval")
-    except SyntaxError:
-        raise ValueError("Syntaxe")
-
-    def conv(x):
-        return math.radians(x) if mode_angle == "DEG" else (x * math.pi / 200 if mode_angle == "GRAD" else x)
-
-    def inv(x):
-        return math.degrees(x) if mode_angle == "DEG" else (x * 200 / math.pi if mode_angle == "GRAD" else x)
-
-    def ev(n):
-        if isinstance(n, ast.Expression):
-            return ev(n.body)
-        if isinstance(n, ast.Constant) and isinstance(n.value, (int, float)):
-            return n.value
-        if isinstance(n, ast.BinOp):
-            a, b = ev(n.left), ev(n.right)
-            if isinstance(n.op, ast.Add): return a + b
-            if isinstance(n.op, ast.Sub): return a - b
-            if isinstance(n.op, ast.Mult): return a * b
-            if isinstance(n.op, ast.Div):
-                if b == 0: raise ValueError("Division par zéro")
-                return a / b
-            if isinstance(n.op, ast.Pow):
-                if abs(b) > 1000: raise ValueError("Exposant trop grand")
-                return a ** b
-            if isinstance(n.op, ast.Mod): return a % b
-        if isinstance(n, ast.UnaryOp):
-            v = ev(n.operand)
-            if isinstance(n.op, ast.USub): return -v
-            if isinstance(n.op, ast.UAdd): return v
-        if isinstance(n, ast.Name):
-            if n.id == "ans": return ans
-            if n.id in _CONST: return _CONST[n.id]
-        if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id in _FONCTIONS and not n.keywords:
-            nom, args = n.func.id, [ev(a) for a in n.args]
-            if nom in ("sin", "cos", "tan"): args = [conv(args[0])]
-            r = _FONCTIONS[nom](*args)
-            if nom in ("asin", "acos", "atan"): r = inv(r)
-            return r
-        raise ValueError("Expression non autorisée")
-    try:
-        r = ev(arbre)
-    except ZeroDivisionError:
-        raise ValueError("Division par zéro")
-    except (TypeError, OverflowError) as e:
-        raise ValueError("Erreur")
-    if isinstance(r, complex) or r != r or r in (float("inf"), float("-inf")):
-        raise ValueError("Résultat indéfini")
-    return r
-
-
-def formater(x):
-    if x == int(x) and abs(x) < 1e15:
-        return str(int(x))
-    return ("%.10g" % x)
+        with open(chemin, "rb") as f:
+            brut = f.read()
+    except Exception:
+        return "", False
+    ext = os.path.splitext(chemin)[1].lower()
+    return "data:%s;base64,%s" % (_MIMES[ext], base64.b64encode(brut).decode("ascii")), ext in (".jpg", ".jpeg")

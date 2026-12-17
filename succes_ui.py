@@ -44,10 +44,7 @@ class FonctionsSucces:
                 msg = "🎖️ Réalisation : %s" % r[-1]["titre"]
             if len(nouveaux) > 1:
                 msg += "  (+%d autres)" % (len(nouveaux) - 1)
-            try:
-                self.mascotte.bulle_label.text = msg
-            except Exception:
-                pass
+            self.locky_dire(msg)
         return nouveaux
 
     def succes_apres_reponse(self, classe, chapitre, correct):

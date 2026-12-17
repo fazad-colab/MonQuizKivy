@@ -57,24 +57,33 @@ class FonctionsPages:
         return ov is not None and ov.pret
 
     def page_menu(self, titre, sous="", sections=None, retour=None, hero=None, cols=1, accueil=False, blocs=None,
-                  btns=None, drawer=None, form=None, form_cb=None, infos=None, gros=None, bannieres=None, dock=None, _rejeu=False):
-        """sections : liste de (titre_de_section, [items]) ; item : dict(t, d, i, col, etat, tag, msg, bar, rang, cb)."""
+                  btns=None, drawer=None, form=None, form_cb=None, infos=None, gros=None, bannieres=None, dock=None, racine=False, infos_haut=False, dialogue=False, _rejeu=False):
+        """sections : liste de (titre_de_section, [items]) ; item : dict(t, d, i, col, etat, tag, msg, bar, rang, cb).
+        Renvoie toujours True : si la WebView n'est pas encore prête (démarrage), la page est gardée et affichée dès qu'elle l'est."""
         if not self.pages_pretes():
-            return False
+            self.__dict__.setdefault("_pages_en_attente", []).append(dict(titre=titre, sous=sous, sections=sections, retour=retour, hero=hero, cols=cols, accueil=accueil,
+                                       blocs=blocs, btns=btns, drawer=drawer, form=form, form_cb=form_cb, infos=infos, gros=gros,
+                                       bannieres=bannieres, dock=dock, racine=racine, infos_haut=infos_haut, dialogue=dialogue, _rejeu=_rejeu))
+            return True
+        if dialogue:
+            if not self._page_courante_active:
+                self._dlg_jeu = True                       # ouverte par-dessus une session de jeu : on y retournera sans rouvrir d'ancienne page
+        elif not _rejeu:
+            self._dlg_jeu = False
         # ---- navigation : « retour » ramène TOUJOURS au menu précédent (pile des pages), jamais directement à l'accueil
         snap = dict(titre=titre, sous=sous, sections=sections, retour=retour, hero=hero, cols=cols, accueil=accueil, blocs=blocs, btns=btns,
-                    drawer=drawer, form=form, form_cb=form_cb, infos=infos, gros=gros, bannieres=bannieres, dock=dock)
+                    drawer=drawer, form=form, form_cb=form_cb, infos=infos, gros=gros, bannieres=bannieres, dock=dock, racine=racine, infos_haut=infos_haut)
         pile = self.__dict__.setdefault("_nav_pile", [])
         if not _rejeu:
             idx = next((i for i, s_ in enumerate(pile) if s_["titre"] == titre), None)
-            if accueil:
+            if accueil or racine:
                 pile[:] = [snap]
             elif idx is not None:
                 pile[:] = pile[:idx] + [snap]
             else:
                 pile.append(snap)
                 del pile[:-14]
-        if len(pile) >= 2 and not accueil:
+        if len(pile) >= 2 and not (accueil or racine):
             retour = self._nav_retour
         flat, secs = [], []
         for titre_sec, items in (sections or []):
@@ -95,11 +104,58 @@ class FonctionsPages:
             btns = [{"k": "param", "i": "⚙"}, {"k": "locky", "i": "🦊"}] if accueil else [{"k": "accueil", "i": "🏠"}]
         p = {"titre": titre, "sous": sous, "retour": bool(retour), "cols": cols, "hero": hero, "secs": secs, "btns": btns, "blocs": blocs,
              "drawer": [{k: v for k, v in d.items() if k != "cb"} for d in (drawer or [])], "form": form, "infos": infos, "gros": gros, "ban": bannieres,
-             "dock": (form is None) if dock is None else bool(dock), "dockb": self.dock_boutons()}
+             "dock": (form is None) if dock is None else bool(dock), "dockb": self.dock_boutons(), "ih": bool(infos_haut)}
         ov = self.locky_overlay
-        ov.regler_mode("pg")
         ov.js("PG.ouvrir(%s)" % json.dumps(p, ensure_ascii=False))
+        ov.regler_mode("pg")
         return True
+
+    def pages_rejouer(self):
+        """La WebView vient d'être prête : on affiche la dernière page demandée pendant le chargement."""
+        for d in self.__dict__.pop("_pages_en_attente", []):
+            self.page_menu(**d)
+
+    # ------------------------------------------------------------------ boîtes de dialogue = pages (plus aucune fenêtre Kivy)
+    def page_dialogue(self, titre, texte="", boutons=(), form=None, form_cb=None, retour=None, infos=None, **kw):
+        """Remplace un Popup Kivy. boutons : [(libellé, callback)] ou [(libellé, callback, couleur)] ; la page se ferme après l'action."""
+        items = []
+        for b in boutons:
+            lib, cb = b[0], b[1]
+            col = b[2] if len(b) > 2 else CYAN
+            items.append({"t": lib, "i": b[3] if len(b) > 3 else "›", "col": col, "cb": cb})
+        return self.page_menu(titre, texte, [("", items)] if items else [], form=form, form_cb=form_cb, retour=retour, infos=infos,
+                              dock=False, btns=[], dialogue=True, **kw)
+
+    def page_confirmer(self, titre, texte, libelle_oui, cb_oui, libelle_non="Annuler", cb_non=None, danger=False):
+        """Demande de confirmation en page (oui / non)."""
+        return self.page_dialogue(titre, texte, [(libelle_oui, cb_oui, ROUGE if danger else VERT, "✔" if not danger else "⚠"),
+                                                (libelle_non, cb_non or self.page_retour_ou_fermer, CYAN, "✖")])
+
+    def page_fermer(self):
+        """Une page n'est plus affichée (une session de jeu Kivy prend la place)."""
+        self._page_ouverte = False
+        self._page_courante_active = False
+        self.__dict__.pop("_pages_en_attente", None)
+        ov = getattr(self, "locky_overlay", None)
+        if ov is not None and ov.mode == "pg":
+            ov.regler_mode("avatar")
+
+    def page_garder(self):
+        """À appeler dans une action de carte : la page reste affichée (sinon elle se ferme après l'action)."""
+        self._page_ouverte = True
+
+    def page_retour_ou_fermer(self):
+        if getattr(self, "_dlg_jeu", False):
+            self._dlg_jeu = False
+            self.page_fermer()
+            return
+        pile = self.__dict__.get("_nav_pile", [])
+        if self._page_courante_active and len(pile) >= 2:
+            self._nav_retour()
+        elif self._page_courante_active:
+            self.afficher_menu_principal_modes()
+        else:
+            self.page_fermer()
 
     def _nav_retour(self):
         """Bouton ‹ d'une page : on revient au menu précédent (et non à l'accueil)."""
@@ -185,7 +241,13 @@ class FonctionsPages:
         """Fermeture de Paramètres / Évolution / profil de Locky : on revient à la page d'où l'on venait."""
         ov = self.locky_overlay
         if self._page_courante_active and ov.mode in ("param", "evo", "menu", "calc", "m3d", "atl", "prm", "gra", "etu", "scn"):
-            ov.regler_mode("pg")
+            pile = self.__dict__.get("_nav_pile", [])
+            if pile and pile[-1]["titre"] == "Math Quiz":
+                self.page_accueil()                               # l'accueil est recalculé (un réglage a pu changer des cartes)
+            elif pile:
+                self.page_menu(_rejeu=True, **pile[-1])          # la page a été vidée en la quittant : on la redessine
+            else:
+                ov.regler_mode("pg")
             return True
         return False
 
@@ -203,27 +265,41 @@ class FonctionsPages:
     def _nb_activites_debloquees(self):
         return self.compteur_activites()[0]
 
+    def _outils_cartes(self):
+        R = self.reglage                                # Paramètres généraux : chaque outil peut être masqué
+        c = []
+        if R("carte_scanner"):
+            c.append({"t": "Scanner un énoncé", "d": "Photographie un exercice : je lis le texte sans internet, puis j'étudie la fonction, je dérive, je résous…", "i": "📷",
+                      "col": "#ff2bd6", "tag": "NOUVEAU", "etat": "new", "cb": lambda: self.page_scanner()})
+        if R("carte_etude"):
+            c.append({"t": "Étude de fonctions", "d": "Tape ou colle un énoncé : j'étudie la fonction pas à pas, avec tableau de variations et courbe animée.", "i": "📐",
+                      "col": "#ffb000", "tag": "NOUVEAU", "etat": "new", "cb": lambda: self.page_etude()})
+        if R("carte_graphes"):
+            c.append({"t": "Graphes", "d": "Trace plusieurs courbes, zoome du bout des doigts, trouve racines, extremums et intersections.", "i": "📈",
+                      "col": "#00f0ff", "tag": "NOUVEAU", "etat": "new", "cb": lambda: self.page_graphes()})
+        if R("carte_atelier"):
+            c.append({"t": "Atelier de calcul", "d": "Tes propres calculs ligne par ligne, avec un clavier mathématique : chaque étape est vérifiée.", "i": "✍️",
+                      "col": VERT, "cb": lambda: self.page_atelier()})
+        if R("carte_labo3d"):
+            c.append({"t": "Laboratoire 3D", "d": "Fonctions, dérivées, intégrales, suites, séries et théorèmes en 3D animée.", "i": "🧊", "col": MAG,
+                      "tag": "NOUVEAU", "etat": "new", "cb": lambda: self.page_labo3d()})
+        return c
+
+    def page_outils(self):
+        """Un seul menu pour Scanner, Étude, Graphes, Atelier et Labo 3D."""
+        return self.page_menu("Outils & laboratoires", "Tout pour étudier et explorer : choisis un outil.", [("Outils", self._outils_cartes())],
+                              retour=lambda: self.afficher_menu_principal_modes())
+
     def page_accueil(self):
         n = self._nb_activites_debloquees()
         R = self.reglage                                # Paramètres généraux : cartes activées / désactivées
         espace = [
             {"t": "Salle des rangs & statistiques", "d": "Ton grade, tes badges, tes graphiques et ton rival.", "i": "🏆", "col": AMBRE,
              "cb": lambda: self.afficher_sous_menu_evolution(None)}]
-        if R("carte_scanner"):
-            espace.append({"t": "Scanner un énoncé", "d": "Photographie un exercice : je lis le texte sans internet, puis j'étudie la fonction, je dérive, je résous…", "i": "📷", "col": "#ff2bd6",
-                           "tag": "NOUVEAU", "etat": "new", "cb": lambda: self.page_scanner()})
-        if R("carte_etude"):
-            espace.append({"t": "Étude de fonctions", "d": "Tape ou colle un énoncé : j'étudie la fonction pas à pas, avec tableau de variations et courbe animée.", "i": "📐", "col": "#ffb000",
-                           "tag": "NOUVEAU", "etat": "new", "cb": lambda: self.page_etude()})
-        if R("carte_graphes"):
-            espace.append({"t": "Graphes", "d": "Trace plusieurs courbes, zoome du bout des doigts, trouve racines, extremums et intersections.", "i": "📈", "col": "#00f0ff",
-                           "tag": "NOUVEAU", "etat": "new", "cb": lambda: self.page_graphes()})
-        if R("carte_atelier"):
-            espace.append({"t": "Atelier de calcul", "d": "Tes propres calculs ligne par ligne, avec un clavier mathématique : chaque étape est vérifiée.", "i": "✍️", "col": VERT,
-                           "cb": lambda: self.page_atelier()})
-        if R("carte_labo3d"):
-            espace.append({"t": "Laboratoire 3D", "d": "Fonctions, dérivées, intégrales, suites, séries et théorèmes en 3D animée.", "i": "🧊", "col": MAG, "tag": "NOUVEAU", "etat": "new",
-                           "cb": lambda: self.page_labo3d()})
+        outils = self._outils_cartes()
+        if outils:
+            espace.append({"t": "Outils & laboratoires", "d": "Scanner, étude de fonctions, graphes, atelier de calcul et laboratoire 3D, réunis au même endroit.", "i": "🧰",
+                           "col": "#ff2bd6", "tag": "NOUVEAU", "etat": "new", "cb": lambda: self.page_outils()})
         if R("carte_calculatrice"):
             lib, ic, desc = self.outil_calcul_info()
             titre = {"CALCULATRICE": "Calculatrice", "BÂTONNETS": "Mes bâtonnets", "OPÉRATIONS POSÉES": "Poser une opération"}.get(lib, "Calculatrice")
@@ -405,14 +481,6 @@ class FonctionsPages:
         return [{"i": "💡", "t": "Requête & idée personnelle", "cb": lambda: self.afficher_formulaire_requete_libre(None)},
                 {"i": "🧮", "t": "Calculatrice", "cb": lambda: self.locky_ouvrir_calculatrice()},
                 {"i": "🏠", "t": "Accueil", "cb": lambda: self.afficher_menu_principal_modes()}]
-
-    def page_menu_ia(self):
-        items = [
-            {"t": "Requête & idée personnelle", "d": "Pose ta propre question à l'assistant.", "i": "💡", "col": VIOLET,
-             "cb": lambda: self.afficher_formulaire_requete_libre(None)},
-            {"t": "Accueil", "d": "Retour au menu principal.", "i": "🏠", "col": CYAN, "cb": lambda: self.afficher_menu_principal_modes()},
-        ]
-        return self.page_menu("Menu rapide", "Que veux-tu faire avec l'assistant ?", [("Actions", items)])
 
     # ------------------------------------------------------------------ aide
     def page_aide(self, texte):

@@ -16,14 +16,10 @@ from kivy.app import App
 from kivy.clock import Clock
 from kivy.core.window import Window
 from kivy.metrics import dp
-from kivy.uix.boxlayout import BoxLayout
-from kivy.uix.button import Button
-from kivy.uix.label import Label
 from kivy.uix.scrollview import ScrollView
 from kivy.uix.widget import Widget
 from kivy.utils import platform
 
-from latex_utils import latex_vers_texte
 
 DOSSIER_APP = os.path.dirname(os.path.abspath(__file__))
 FICHIER_DIAG = os.path.join(DOSSIER_APP, "diag_webview.txt")
@@ -419,32 +415,12 @@ class AndroidMathWebView(Widget):
         self.bind(parent=self._on_parent)
 
         self._manque_racine = 0
-        # Affichage de secours (texte + boutons), TOUJOURS présent sous la WebView : si la vue native ne s'affiche pas
-        # (ex. Pydroid3), la question reste lisible et jouable ; sinon la WebView le recouvre.
-        self._fallback_box = BoxLayout(orientation="vertical", spacing=dp(4))
-        self._diag_label = Label(text="", markup=True, size_hint_y=None, height=0, font_size="11sp",
-                                 halign="left", valign="top", color=(1, 0.45, 0.45, 1))
-        self._diag_label.bind(size=lambda inst, val: setattr(inst, "text_size", (val[0] - 16, None)))
-        self._fallback = Label(text="", halign="left", valign="top", markup=True, color=(0.9, 0.95, 1, 1))
-        self._fallback.bind(size=lambda inst, val: setattr(inst, "text_size", (val[0] - 16, val[1])))
-        self._fallback_opts = BoxLayout(orientation="vertical", size_hint_y=None, height=0, spacing=dp(4))
-        self._fallback_box.add_widget(self._diag_label)
-        self._fallback_box.add_widget(self._fallback)
-        self._fallback_box.add_widget(self._fallback_opts)
-        self.add_widget(self._fallback_box)
-        self.bind(pos=self._maj_fallback, size=self._maj_fallback)
-
         if platform == "android":
             Clock.schedule_once(lambda dt: self._create_native_view(), 0)
 
     def _signaler(self, msg):
-        """Affiche l'erreur dans la zone (rouge) et la trace dans diag_webview.txt."""
+        """Trace l'erreur dans diag_webview.txt (plus d'affichage de secours à l'écran)."""
         _diag(msg)
-
-        def maj(dt):
-            self._diag_label.text = "WebView : " + msg[:220]
-            self._diag_label.height = dp(54)
-        Clock.schedule_once(maj, 0)
 
     # ------------------------------------------------------------------ API
     def set_question(self, q, titre_tete="", points="", avec_explication=True, cliquable=False, on_choix=None):
@@ -455,35 +431,12 @@ class AndroidMathWebView(Widget):
         if self._native_view is not None:
             self._charger_html()
             self._demarrer_poll()
-        if True:
-            lignes = [f"[b][color=00f0ff]{titre_tete}[/color][/b]   [color=ff2bd6]{points}[/color]", "",
-                      q.get("enonce_txt") or latex_vers_texte(q.get("enonce", "")), ""]
-            textes = q.get("options_txt") or [latex_vers_texte(x) for x in q.get("options", [])]
-            self._fallback_opts.clear_widgets()
-            if self._on_choix:
-                for i, o in enumerate(textes):
-                    b = Button(text=f"{LETTRES[i]}  {o}", size_hint_y=None, height=dp(44), halign="center", valign="middle")
-                    b.bind(on_release=lambda inst, k=i: self._choix_utilisateur(k))
-                    self._fallback_opts.add_widget(b)
-                self._fallback_opts.height = dp(48) * len(textes)
-            else:
-                self._fallback_opts.height = 0
-                for i, o in enumerate(textes):
-                    lignes.append(f"[b]{LETTRES[i]}[/b]  {o}")
-            self._fallback.text = "\n".join(lignes)
 
     def set_document(self, titre, cartes, defiler_bas=False):
         self._on_choix = None
         self.html = generer_page_document(titre, cartes, defiler_bas=defiler_bas)
         if self._native_view is not None:
             self._charger_html()
-        if True:
-            lignes = [f"[b][color=00f0ff]{titre}[/color][/b]", ""]
-            for etiq, texte, style in cartes:
-                lignes += [f"[b]{etiq}[/b]", latex_vers_texte(texte), ""]
-            self._fallback_opts.clear_widgets()
-            self._fallback_opts.height = 0
-            self._fallback.text = "\n".join(lignes)
 
     def set_content(self, enonce, options=None, bonne_reponse="", explication=""):
         q = {"enonce": enonce, "options": options or [], "explication": explication, "bonne_reponse": bonne_reponse}
@@ -495,24 +448,14 @@ class AndroidMathWebView(Widget):
     def verrouiller(self):
         self._verrouille = True
         self._js("mqVerrouiller()")
-        if hasattr(self, "_fallback_opts"):
-            for b in self._fallback_opts.children:
-                b.disabled = True
 
     def reveler(self, choisi, correct):
         self._verrouille = True
         self._js(f"mqReveler({int(choisi)},{int(correct)})")
-        if self._derniere_question:
-            q = self._derniere_question[0]
-            for b in self._fallback_opts.children:
-                b.disabled = True
-            self._fallback.text += f"\n\n[b]{'Bonne réponse' if choisi == correct else 'Faux'}[/b] — {LETTRES[correct]}\n{q.get('explication_txt', '')}"
 
     def set_visible(self, visible):
         self._visible = visible
         self._dernier_layout = None
-        if hasattr(self, "_fallback_box"):
-            self._fallback_box.opacity = 1 if visible else 0
 
     @classmethod
     def masquer_tous(cls):
@@ -582,12 +525,6 @@ class AndroidMathWebView(Widget):
             except Exception as e:
                 print(f"[AndroidMathWebView] lecture du choix: {e}")
         lire()
-
-    # ---------------------------------------------------------- PC (aperçu)
-    def _maj_fallback(self, *args):
-        if hasattr(self, "_fallback_box"):
-            self._fallback_box.pos = self.pos
-            self._fallback_box.size = self.size
 
     # -------------------------------------------------------- cycle de vie
     def _on_parent(self, instance, parent):

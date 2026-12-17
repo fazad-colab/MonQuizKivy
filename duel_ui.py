@@ -9,10 +9,8 @@ l'application consulte /api/duel/boite :
     l'autre comme JOUEUR. La partie se joue dans l'application (jamais sur le site).
 """
 from kivy.clock import Clock
-from kivy.metrics import dp
-from kivy.uix.boxlayout import BoxLayout
 
-from en_ligne import PANEL2, ROUGE, VERT, bouton, etiquette
+from pages_ui import CYAN, ROUGE, VERT
 
 
 class FonctionsDuels:
@@ -44,43 +42,40 @@ class FonctionsDuels:
                 self._duel_vus.add(cle)
                 return self._duel_fenetre_rejoindre(i)
 
-    def _duel_ouvrir(self, titre, contenu, taille=(0.92, 0.5)):
-        p = self._popup(titre, contenu, taille, fermable=False)
-        self._duel_popup = p
-        p.bind(on_dismiss=lambda *a: setattr(self, "_duel_popup", None))
-        return p
-
     def _duel_fenetre_invitation(self, i):
-        c = BoxLayout(orientation="vertical", padding=dp(12), spacing=dp(8))
-        c.add_widget(etiquette(f"⚔️ {i['joueur_nom']} te défie !\n{i['nb_questions']} questions · niveau {i['classe']}"
-                               f"\nL'invitation expire dans {max(1, i['expire_dans'] // 60)} min.", taille="16sp"))
-        p = self._duel_ouvrir("Défi reçu", c)
+        self._duel_popup = True                       # une fenêtre est affichée : on ne propose pas un 2e défi en même temps
+
+        def fin():
+            self._duel_popup = None
+            self.page_retour_ou_fermer()
 
         def accepter():
-            p.dismiss()
+            self._duel_popup = None
             self.api("/api/duel/repondre", {"id": i["id"], "accepter": True}, timeout=10,
                      ok=lambda r: self._salon_demarrer(r["code_pin"], "joueur", "duel", r.get("config", {}), r.get("hote", i["joueur_nom"])),
                      err=lambda m: self.toast("Impossible d'accepter : " + str(m), 4))
+            self.page_garder()
 
         def refuser():
-            p.dismiss()
             self.api("/api/duel/repondre", {"id": i["id"], "accepter": False}, ok=lambda r: self.toast("Invitation refusée."), err=lambda m: None)
-        c.add_widget(bouton("Accepter le défi", VERT, accepter, h=52, neon=VERT))
-        c.add_widget(bouton("Refuser", ROUGE, refuser, h=44, neon=ROUGE))
-        c.add_widget(bouton("Plus tard", PANEL2, p.dismiss, h=40, font="14sp"))
-        p.open()
+            fin()
+        self.page_dialogue("Défi reçu", "⚔️ %s te défie !\n%s questions · niveau %s\nL'invitation expire dans %d min." %
+                           (i["joueur_nom"], i["nb_questions"], i["classe"], max(1, i["expire_dans"] // 60)),
+                           [("Accepter le défi", accepter, VERT, "⚔️"), ("Refuser", refuser, ROUGE, "✖"), ("Plus tard", fin, CYAN, "⏳")])
 
     def _duel_fenetre_rejoindre(self, i):
-        c = BoxLayout(orientation="vertical", padding=dp(12), spacing=dp(8))
+        self._duel_popup = True
         hote = i["sens"] == "envoyee"
-        c.add_widget(etiquette(("✅ %s a accepté ton défi !" % i["joueur_nom"]) if hote else ("Défi accepté contre %s." % i["joueur_nom"]), taille="16sp"))
-        c.add_widget(etiquette("Salle : %s\n%s" % (i["code_pin"], "Tu lances la partie dès que vous êtes prêts." if hote else "Le défieur lance la partie."), taille="14sp"))
-        p = self._duel_ouvrir("Rejoindre la salle", c, (0.92, 0.45))
 
         def rejoindre():
-            p.dismiss()
+            self._duel_popup = None
             cfg = {"hote_joue": True, "calculatrice": False, "classe": i["classe"], "nb_questions": i["nb_questions"]}
             self._salon_demarrer(i["code_pin"], "hote" if hote else "joueur", "duel", cfg, self.nom_utilisateur if hote else i["joueur_nom"])
-        c.add_widget(bouton("Rejoindre la salle", VERT, rejoindre, h=52, neon=VERT))
-        c.add_widget(bouton("Plus tard", PANEL2, p.dismiss, h=40, font="14sp"))
-        p.open()
+            self.page_garder()
+
+        def plus_tard():
+            self._duel_popup = None
+            self.page_retour_ou_fermer()
+        titre = ("✅ %s a accepté ton défi !" % i["joueur_nom"]) if hote else ("Défi accepté contre %s." % i["joueur_nom"])
+        self.page_dialogue("Rejoindre la salle", "%s\nSalle : %s\n%s" % (titre, i["code_pin"], "Tu lances la partie dès que vous êtes prêts." if hote else "Le défieur lance la partie."),
+                           [("Rejoindre la salle", rejoindre, VERT, "▶"), ("Plus tard", plus_tard, CYAN, "⏳")])
