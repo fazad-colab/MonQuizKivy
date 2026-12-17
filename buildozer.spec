@@ -41,7 +41,10 @@ android.manifest.launch_mode = singleTask
 android.manifest.intent_filters = intent_filters.xml
 
 android.release_artifact = apk
-android.sign = True
+# CORRIGÉ : la signature est faite manuellement dans le workflow avec apksigner,
+# donc on désactive la signature interne de Buildozer pour être sûr d'obtenir
+# un fichier *-release-unsigned.apk (sinon le `cp bin/*-release-unsigned.apk` échoue).
+android.sign = False
 android.debug = False
 android.filename = MathQuizComores-arm64-v8a.apk
 
