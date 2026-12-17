@@ -1,0 +1,8 @@
+<!-- Lien de connexion envoyé par e-mail : omnimath://connexion?t=JETON
+     Fichier référencé par buildozer.spec (android.manifest.intent_filters). À placer à côté de buildozer.spec. -->
+<intent-filter>
+    <action android:name="android.intent.action.VIEW" />
+    <category android:name="android.intent.category.DEFAULT" />
+    <category android:name="android.intent.category.BROWSABLE" />
+    <data android:scheme="omnimath" android:host="connexion" />
+</intent-filter>

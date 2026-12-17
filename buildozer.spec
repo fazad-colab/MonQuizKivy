@@ -6,7 +6,11 @@ source.dir = .
 source.include_exts = py,png,jpg,jpeg,kv,atlas,ogg,mp3,wav,json,html,js,css,woff,woff2,ttf
 source.include_patterns = katex/*,katex/contrib/*,katex/fonts/*,sons/*,musiques/*,badges/*,icone_appli/*
 
-version = 1.6.16
+# (list) Fichiers qui ne doivent JAMAIS entrer dans l'APK : code du serveur (flask_app.py, *_serveur.py, wsgi), tests, console d'administration,
+# site web, documentation et surtout email_config.json (mot de passe SMTP) et les clés de signature.
+source.exclude_patterns = flask_app.py,*_serveur.py,wsgi_pythonanywhere.py,test_serveur.py,smoke.py,admin_studio.html,email_config.json,*.keystore,*.md,LISEZ_MOI*,site/*,serveur/*,tests/*,.github/*
+
+version = 1.7.0
 requirements = python3,kivy,plyer@https://github.com/kivy/plyer/archive/master.zip,pillow,android,pyjnius,requests,urllib3,certifi,idna,chardet
 
 
@@ -17,11 +21,24 @@ android.api = 34
 android.minapi = 21
 android.ndk = 28c
 
-icon.filename = badges/logo.png
-presplash.filename = %(source.dir)s/badges/logo.png
+icon.filename = badges/logo.jpeg
+presplash.filename = %(source.dir)s/badges/logo.jpeg
 android.presplash_color = #000000
 
-android.permissions = INTERNET,ACCESS_NETWORK_STATE,POST_NOTIFICATIONS,READ_EXTERNAL_STORAGE,WRITE_EXTERNAL_STORAGE,READ_MEDIA_IMAGES,READ_MEDIA_VIDEO,READ_MEDIA_AUDIO
+# Autorisations :
+#  INTERNET, ACCESS_NETWORK_STATE : comptes, classement, boîte de messages, défis, salles de classe, détection « en ligne / hors ligne ».
+#  POST_NOTIFICATIONS             : rappels et notifications (demandée à l'exécution sur Android 13+ par l'écran « Rappels »).
+#  VIBRATE                        : vibration des notifications.
+#  WAKE_LOCK, RECEIVE_BOOT_COMPLETED : les rappels programmés (WorkManager) fonctionnent app fermée et reprennent après un redémarrage.
+#  READ/WRITE_EXTERNAL_STORAGE, READ_MEDIA_* : photos du scanner d'énoncés et fichiers (Android 9 et moins pour le stockage ; Android 13+ pour les médias).
+# Volontairement ABSENT : CAMERA. Le scanner utilise l'appareil photo du téléphone par une intention système ; déclarer CAMERA obligerait
+# à l'autoriser avant chaque photo, sinon Android bloquerait la prise de vue.
+android.permissions = INTERNET,ACCESS_NETWORK_STATE,POST_NOTIFICATIONS,VIBRATE,WAKE_LOCK,RECEIVE_BOOT_COMPLETED,READ_EXTERNAL_STORAGE,WRITE_EXTERNAL_STORAGE,READ_MEDIA_IMAGES,READ_MEDIA_VIDEO,READ_MEDIA_AUDIO
+
+# Lien du bouton « Se connecter » de l'e-mail de récupération : omnimath://connexion?t=... ouvre l'application.
+# singleTask : si l'application est déjà ouverte, le lien arrive dans la même fenêtre (au lieu d'en ouvrir une seconde).
+android.manifest.launch_mode = singleTask
+android.manifest.intent_filters = intent_filters.xml
 
 android.release_artifact = apk
 android.sign = True
