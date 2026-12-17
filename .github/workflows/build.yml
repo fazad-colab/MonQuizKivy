@@ -5,8 +5,42 @@ on:
     branches: [ principal, main ]
   workflow_dispatch:
 
+# un nouveau push annule la compilation précédente encore en cours (économise des minutes)
+concurrency:
+  group: build-apk-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
+  verifier:
+    name: Vérifier le code (rapide)
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+    - uses: actions/checkout@v4
+
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.11'
+
+    - name: Fichiers indispensables présents
+      run: |
+        set -e
+        test -f buildozer.spec || { echo "::error::buildozer.spec introuvable"; exit 1; }
+        test -f intent_filters.xml || { echo "::error::intent_filters.xml introuvable : le lien de connexion omnimath:// ne marcherait pas"; exit 1; }
+        python3 -c "import xml.dom.minidom as m; m.parseString('<r xmlns:android=\"http://schemas.android.com/apk/res/android\">'+open('intent_filters.xml',encoding='utf-8').read()+'</r>'); print('intent_filters.xml : XML valide')"
+
+    - name: Compiler tous les fichiers Python (erreurs de syntaxe)
+      run: python3 -m compileall -q -x '(\.git|\.buildozer|bin)/' .
+
+    - name: Tests du serveur (informatif)
+      continue-on-error: true
+      run: |
+        pip install flask flask-cors
+        if [ -f test_serveur.py ]; then python3 test_serveur.py; else echo "test_serveur.py absent : étape ignorée"; fi
+
   build:
+    name: Compiler et signer l'APK
+    needs: verifier
     runs-on: ubuntu-22.04
     timeout-minutes: 120
 
@@ -24,44 +58,278 @@ jobs:
     - name: Install Buildozer
       run: pip install buildozer cython==0.29.33
 
+    # ============================================================
+    # 1) Décoder et vérifier le keystore TÔT (échec rapide si mauvais secret)
+    # ============================================================
+    - name: Decode Keystore
+      run: |
+        set -e
+        if [ -z "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" ]; then
+          echo "::error::Le secret ANDROID_KEYSTORE_BASE64 est vide ou non défini."
+          echo "::error::Configurez-le dans Settings → Secrets and variables → Actions."
+          exit 1
+        fi
+        echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > ma-cle-de-developpement.keystore 2>&1 || {
+          echo "::error::Échec du décodage base64 du keystore. Vérifiez que le secret ANDROID_KEYSTORE_BASE64 contient bien un base64 valide (sortie de : base64 -w0 votre.keystore)."
+          exit 1
+        }
+        if [ ! -s ma-cle-de-developpement.keystore ]; then
+          echo "::error::Le fichier keystore est vide après décodage."
+          exit 1
+        fi
+        echo "Keystore décodé : $(wc -c < ma-cle-de-developpement.keystore) octets"
+
+    - name: Vérifier le Keystore
+      run: |
+        set -e
+        if [ -z "${{ secrets.ANDROID_KEYSTORE_PASSWORD }}" ]; then
+          echo "::error::Le secret ANDROID_KEYSTORE_PASSWORD est vide ou non défini."
+          exit 1
+        fi
+        keytool -list -v -keystore ma-cle-de-developpement.keystore \
+          -storepass "${{ secrets.ANDROID_KEYSTORE_PASSWORD }}" 2>&1 || {
+            echo "::error::Impossible de lire le keystore. Causes possibles : ANDROID_KEYSTORE_PASSWORD incorrect, ou ANDROID_KEYSTORE_BASE64 corrompu."
+            exit 1
+          }
+
+    # ============================================================
+    # 2) Détecter ANDROID_SDK_ROOT et build-tools dynamiquement
+    #    (c'était la cause n°1 de l'échec : variable non définie sur ubuntu-22.04)
+    # ============================================================
+    - name: Détecter ANDROID_SDK_ROOT et build-tools
+      run: |
+        set -e
+        echo "Variables Android avant détection :"
+        env | grep -iE '^ANDROID_' || echo "  (aucune variable ANDROID_* définie)"
+
+        SDK=""
+        for candidate in \
+          "${ANDROID_SDK_ROOT:-}" \
+          "${ANDROID_HOME:-}" \
+          "/usr/local/lib/android/sdk" \
+          "$HOME/Android/Sdk" \
+          "$GITHUB_WORKSPACE/.buildozer/android/platform/android-sdk"; do
+          if [ -n "$candidate" ] && [ -d "$candidate" ]; then
+            SDK="$candidate"
+            break
+          fi
+        done
+
+        if [ -z "$SDK" ]; then
+          echo "::error::SDK Android introuvable. Chemins testés : ANDROID_SDK_ROOT, ANDROID_HOME, /usr/local/lib/android/sdk, ~/Android/Sdk, .buildozer/android/platform/android-sdk"
+          echo "Contenu de /usr/local/lib/android :"
+          ls -la /usr/local/lib/android/ 2>&1 || true
+          exit 1
+        fi
+        echo "SDK Android trouvé : $SDK"
+        echo "ANDROID_SDK_ROOT=$SDK" >> $GITHUB_ENV
+        echo "ANDROID_HOME=$SDK" >> $GITHUB_ENV
+
+        BUILD_TOOLS=""
+        for base in "$SDK" "$GITHUB_WORKSPACE/.buildozer/android/platform/android-sdk"; do
+          if [ -d "$base/build-tools" ]; then
+            BT=$(ls -d "$base"/build-tools/* 2>/dev/null | sort -V | tail -n 1 || true)
+            if [ -n "$BT" ] && [ -x "$BT/apksigner" ]; then
+              BUILD_TOOLS="$BT"
+              break
+            fi
+          fi
+        done
+
+        if [ -z "$BUILD_TOOLS" ]; then
+          echo "::error::Aucun build-tools valide (avec apksigner) trouvé."
+          echo "Contenu de $SDK/build-tools :"
+          ls -la "$SDK/build-tools" 2>&1 || true
+          exit 1
+        fi
+        echo "Build-tools utilisé : $BUILD_TOOLS"
+        echo "ANDROID_BUILD_TOOLS=$BUILD_TOOLS" >> $GITHUB_ENV
+        echo "APKSIGNER=$BUILD_TOOLS/apksigner" >> $GITHUB_ENV
+        echo "AAPT2=$BUILD_TOOLS/aapt2" >> $GITHUB_ENV
+        echo "AAPT=$BUILD_TOOLS/aapt" >> $GITHUB_ENV
+
     - name: Cache Buildozer
       uses: actions/cache@v4
       with:
         path: |
           ~/.buildozer
           .buildozer
-        key: buildozer-cache-arm64-v8a-${{ runner.os }}-${{ hashFiles('buildozer.spec') }}
+        key: buildozer-cache-arm64-v8a-${{ runner.os }}-${{ hashFiles('buildozer.spec', 'intent_filters.xml') }}
         restore-keys: |
           buildozer-cache-arm64-v8a-${{ runner.os }}-
 
+    # ============================================================
+    # 3) Pre-build (télécharge le SDK/NDK interne de Buildozer)
+    # ============================================================
     - name: Pre-build to download SDK/NDK
-      run: yes | buildozer android debug || true
-
-    - name: Decode Keystore
-      run: echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > ma-cle-de-developpement.keystore
-
-    - name: Build APK Release Unsigned
-      run: buildozer android release
-
-    - name: Vérifier le Keystore
+      timeout-minutes: 30
       run: |
-        keytool -list -v -keystore ma-cle-de-developpement.keystore -storepass ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        yes | buildozer android debug 2>&1 | tee prebuild.log
+        RC=${PIPESTATUS[0]}
+        if [ "$RC" -ne 0 ]; then
+          echo "::warning::Le pre-build a échoué (code $RC). 80 dernières lignes :"
+          tail -n 80 prebuild.log
+          if [ ! -d ".buildozer/android/platform/android-sdk" ]; then
+            echo "::error::Le SDK interne de Buildozer n'a pas été téléchargé et le pre-build a échoué. Impossible de continuer."
+            exit 1
+          fi
+          echo "Le SDK Buildozer existe quand même, on continue."
+        fi
 
+    # ============================================================
+    # 4) Build release (non signé, car android.sign=False dans buildozer.spec)
+    # ============================================================
+    - name: Build APK Release Unsigned
+      run: |
+        buildozer android release 2>&1 | tee release.log
+        RC=${PIPESTATUS[0]}
+        if [ "$RC" -ne 0 ]; then
+          echo "::error::buildozer android release a échoué (code $RC). 200 dernières lignes :"
+          tail -n 200 release.log
+          exit 1
+        fi
+
+    # ============================================================
+    # 5) Signer l'APK avec apksigner
+    # ============================================================
     - name: Signer et Aligner APK avec apksigner
       run: |
-        ls bin/
-        cp bin/*-release-unsigned.apk app-unsigned.apk
-        ${ANDROID_SDK_ROOT}/build-tools/34.0.0/apksigner sign \
-        --ks ma-cle-de-developpement.keystore \
-        --ks-key-alias mon-alias \
-        --ks-pass pass:${{ secrets.ANDROID_KEYSTORE_PASSWORD }} \
-        --key-pass pass:${{ secrets.ANDROID_KEYSTORE_PASSWORD }} \
-        --out bin/quizapp_comores-v${{ github.run_number }}-signed.apk \
-        app-unsigned.apk
-        ${ANDROID_SDK_ROOT}/build-tools/34.0.0/apksigner verify bin/*-signed.apk
+        set -e
+        echo "=== Contenu de bin/ après build ==="
+        ls -la bin/ || true
+
+        UNSIGNED_APK=$(ls bin/*-release-unsigned.apk 2>/dev/null | head -n 1 || true)
+        if [ -z "$UNSIGNED_APK" ]; then
+          echo "::error::Aucun fichier *-release-unsigned.apk trouvé dans bin/."
+          echo "Fichiers présents dans bin/ :"
+          ls -la bin/ || true
+          echo "Astuce : vérifiez que android.sign = False dans buildozer.spec."
+          echo "Si vous voyez un fichier *-release.apk, c'est que Buildozer a signé tout seul."
+          exit 1
+        fi
+        echo "APK non signé : $UNSIGNED_APK"
+        cp "$UNSIGNED_APK" app-unsigned.apk
+
+        if [ -z "$APKSIGNER" ] || [ ! -x "$APKSIGNER" ]; then
+          echo "::error::apksigner introuvable (APKSIGNER='$APKSIGNER')."
+          exit 1
+        fi
+        echo "apksigner : $APKSIGNER"
+
+        OUT_APK="bin/quizapp_comores-v${{ github.run_number }}-signed.apk"
+
+        "$APKSIGNER" sign \
+          --ks ma-cle-de-developpement.keystore \
+          --ks-key-alias mon-alias \
+          --ks-pass pass:"${{ secrets.ANDROID_KEYSTORE_PASSWORD }}" \
+          --key-pass pass:"${{ secrets.ANDROID_KEYSTORE_PASSWORD }}" \
+          --out "$OUT_APK" \
+          app-unsigned.apk 2>&1 || {
+            echo "::error::apksigner sign a échoué. Causes possibles : alias 'mon-alias' incorrect, mot de passe erroné, ou keystore corrompu."
+            exit 1
+          }
+        echo "APK signé : $OUT_APK"
+        ls -la "$OUT_APK"
+
+        "$APKSIGNER" verify --verbose "$OUT_APK" 2>&1 || {
+          echo "::error::apksigner verify a échoué : l'APK produit n'est pas correctement signé."
+          exit 1
+        }
+
+    # ============================================================
+    # 6) Contrôler le manifeste de l'APK
+    # ============================================================
+    - name: Contrôler le manifeste de l'APK (autorisations et lien de connexion)
+      run: |
+        set -e
+        APK=$(ls bin/*-signed.apk 2>/dev/null | head -n 1 || true)
+        if [ -z "$APK" ]; then
+          echo "::error::Aucun APK signé trouvé dans bin/."
+          ls -la bin/ || true
+          exit 1
+        fi
+        echo "APK analysé : $APK"
+
+        # Choisir aapt2 ou aapt (aapt2 gère parfois mal les permissions modernes)
+        DUMP_TOOL="$AAPT2"
+        [ -x "$DUMP_TOOL" ] || DUMP_TOOL="$AAPT"
+        [ -x "$DUMP_TOOL" ] || {
+          echo "::error::Ni aapt2 ni aapt ne sont disponibles dans $ANDROID_BUILD_TOOLS"
+          ls -la "$ANDROID_BUILD_TOOLS" || true
+          exit 1
+        }
+        echo "Utilisation de : $DUMP_TOOL"
+
+        echo "=== Autorisations déclarées ==="
+        PERMS=$("$DUMP_TOOL" dump permissions "$APK" 2>&1) || {
+          echo "::error::Impossible de lire les permissions de $APK"
+          echo "$PERMS"
+          exit 1
+        }
+        echo "$PERMS"
+
+        for p in INTERNET ACCESS_NETWORK_STATE POST_NOTIFICATIONS; do
+          if ! echo "$PERMS" | grep -q "android.permission.$p"; then
+            echo "::error::Autorisation manquante : $p"
+            exit 1
+          fi
+        done
+        if echo "$PERMS" | grep -q "android.permission.CAMERA"; then
+          echo "::error::CAMERA ne doit pas être déclarée (le scanner passerait par une intention système)"
+          exit 1
+        fi
+        echo "OK : autorisations conformes"
+
+        echo "=== Lien de connexion omnimath:// ==="
+        MANIFEST=$("$DUMP_TOOL" dump xmltree --file AndroidManifest.xml "$APK" 2>&1) || {
+          echo "::error::Impossible de lire AndroidManifest.xml dans $APK"
+          echo "$MANIFEST" | head -n 50
+          exit 1
+        }
+        if ! echo "$MANIFEST" | grep -q "omnimath"; then
+          echo "::error::Le schéma omnimath:// est absent du manifeste. Vérifiez intent_filters.xml et android.manifest.intent_filters dans buildozer.spec."
+          echo "Lignes contenant 'scheme' dans le manifeste :"
+          echo "$MANIFEST" | grep -i "scheme" || echo "  (aucune ligne 'scheme' trouvée)"
+          exit 1
+        fi
+        echo "OK : schéma omnimath:// présent"
+
+        echo "=== Fichiers qui ne doivent pas être dans l'APK ==="
+        UNWANTED=$(unzip -l "$APK" | grep -E "flask_app|_serveur\.py|email_config|wsgi_pythonanywhere|admin_studio" || true)
+        if [ -n "$UNWANTED" ]; then
+          echo "::error::Fichiers interdits trouvés dans l'APK :"
+          echo "$UNWANTED"
+          echo "Vérifiez source.exclude_patterns dans buildozer.spec."
+          exit 1
+        fi
+        echo "OK : aucun fichier serveur ni secret"
 
     - name: Upload APK Artifact
+      if: always()
       uses: actions/upload-artifact@v4
       with:
         name: MathQuizComores-v${{ github.run_number }}-arm64-v8a-signed
         path: bin/*-signed.apk
+        if-no-files-found: warn
+
+    # ============================================================
+    # 7) Debug automatique en cas d'échec
+    # ============================================================
+    - name: Debug en cas d'échec
+      if: failure()
+      run: |
+        echo "=== Variables Android ==="
+        env | grep -iE 'ANDROID|JAVA|GRADLE' | sort || true
+        echo "=== Contenu de bin/ ==="
+        ls -la bin/ 2>&1 || true
+        echo "=== Contenu de .buildozer/ ==="
+        ls -la .buildozer/ 2>&1 || true
+        echo "=== Dernières lignes de prebuild.log ==="
+        [ -f prebuild.log ] && tail -n 100 prebuild.log || echo "(absent)"
+        echo "=== Dernières lignes de release.log ==="
+        [ -f release.log ] && tail -n 200 release.log || echo "(absent)"
+        echo "=== Logs gradle (tail 50) ==="
+        find .buildozer -name "*.log" 2>/dev/null | head -n 10 | while read f; do
+          echo "--- $f ---"
+          tail -n 50 "$f" 2>/dev/null || true
+        done
