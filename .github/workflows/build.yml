@@ -36,7 +36,10 @@ jobs:
       continue-on-error: true
       run: |
         pip install flask flask-cors
-        if [ -f test_serveur.py ]; then python3 test_serveur.py; else echo "test_serveur.py absent : étape ignorée"; fi
+        if [ -f serveur/test_serveur.py ]; then
+          cd serveur && PYTHONPATH=..:. python3 test_serveur.py && PYTHONPATH=..:. python3 test_suivi.py
+        elif [ -f test_serveur.py ]; then python3 test_serveur.py
+        else echo "test_serveur.py absent : étape ignorée"; fi
 
   build:
     name: Compiler et signer l'APK
@@ -170,10 +173,51 @@ jobs:
         set -e
         RC=${PIPE_STATUS[1]}
         if [ "$RC" -ne 0 ]; then
-          echo "::error::Le pré-build Buildozer a échoué (code $RC). 80 dernières lignes :"
-          tail -n 80 prebuild.log
-          exit "$RC"
+          SDKB="$HOME/.buildozer/android/platform/android-sdk"
+          NDKB="$HOME/.buildozer/android/platform/android-ndk-r28c"
+          # Le but de cette étape est de télécharger le SDK et le NDK. S'ils ne sont pas là, c'est une vraie panne.
+          if [ ! -d "$SDKB/build-tools" ] || [ ! -d "$NDKB" ]; then
+            echo "::error::Le pré-build a échoué (code $RC) ET le SDK/NDK n'est pas téléchargé. 80 dernières lignes :"
+            tail -n 80 prebuild.log
+            exit "$RC"
+          fi
+          # SDK/NDK présents : l'échec vient de l'assemblage de l'APK de test (debug). On affiche la VRAIE cause, puis on laisse
+          # l'étape suivante (le vrai build release) trancher, après avoir épinglé les build-tools.
+          echo "::warning::Pré-build : SDK/NDK téléchargés, mais l'assemblage debug a échoué (code $RC). Recherche de la cause réelle..."
+          DIST=$(ls -d .buildozer/android/platform/build-arm64-v8a/dists/*/ 2>/dev/null | head -n 1)
+          if [ -n "$DIST" ] && [ -x "${DIST}gradlew" ]; then
+            ( cd "$DIST" && ANDROID_HOME="$SDKB" ANDROID_SDK_ROOT="$SDKB" ./gradlew packageDebug --stacktrace 2>&1 \
+                | grep -E "Caused by|Exception|No space|FAILED|error:|Error:" | head -n 40 ) || true
+          fi
+          echo "=== Espace disque ==="; df -h / | tail -n 2
+          echo "=== build-tools installés ==="; ls "$SDKB/build-tools"
         fi
+
+    # ============================================================
+    # 3 bis) Épingler les build-tools à 35.0.0
+    #   python-for-android prend le plus grand dossier build-tools ; Buildozer installe toujours le dernier (37.0.0 aujourd'hui),
+    #   alors que le Gradle généré (AGP 8.11) est prévu pour 35. On retire les versions plus récentes avant le vrai build.
+    #   (L'état de l'installation est déjà enregistré dans .buildozer/state.db : Buildozer ne les réinstalle pas.)
+    # ============================================================
+    - name: Épingler les build-tools à 35.0.0
+      run: |
+        set -e
+        SDK="$HOME/.buildozer/android/platform/android-sdk"
+        SM=$(find "$SDK" -path "*/bin/sdkmanager" -type f 2>/dev/null | head -n 1)
+        echo "sdkmanager : ${SM:-introuvable}"
+        echo "build-tools avant : $(ls "$SDK/build-tools" | tr '\n' ' ')"
+        if [ ! -d "$SDK/build-tools/35.0.0" ] && [ -n "$SM" ]; then
+          yes | "$SM" --sdk_root="$SDK" "build-tools;35.0.0" > /dev/null || [ -d "$SDK/build-tools/35.0.0" ]
+        fi
+        if [ -d "$SDK/build-tools/35.0.0" ]; then
+          for d in "$SDK"/build-tools/*; do
+            v=$(basename "$d"); major=${v%%.*}
+            if [ "$major" -gt 35 ] 2>/dev/null; then echo "Retrait de build-tools $v"; rm -rf "$d"; fi
+          done
+        else
+          echo "::warning::build-tools 35.0.0 indisponible : aucune version retirée"
+        fi
+        echo "build-tools après : $(ls "$SDK/build-tools" | tr '\n' ' ')"
 
     # ============================================================
     # 4) Build release (non signé, car android.sign=False dans buildozer.spec)
@@ -327,6 +371,14 @@ jobs:
         [ -f prebuild.log ] && tail -n 100 prebuild.log || echo "(absent)"
         echo "=== Dernières lignes de release.log ==="
         [ -f release.log ] && tail -n 200 release.log || echo "(absent)"
+        echo "=== Espace disque ==="; df -h / | tail -n 2
+        echo "=== Cause réelle Gradle (packageRelease/packageDebug --stacktrace) ==="
+        DIST=$(ls -d .buildozer/android/platform/build-arm64-v8a/dists/*/ 2>/dev/null | head -n 1)
+        SDKB="$HOME/.buildozer/android/platform/android-sdk"
+        if [ -n "$DIST" ] && [ -x "${DIST}gradlew" ]; then
+          ( cd "$DIST" && ANDROID_HOME="$SDKB" ANDROID_SDK_ROOT="$SDKB" ./gradlew packageRelease --stacktrace 2>&1 \
+              | grep -E "Caused by|Exception|No space|FAILED|error:|Error:" | head -n 40 ) || true
+        fi
         echo "=== Logs gradle (tail 50) ==="
         find .buildozer -name "*.log" 2>/dev/null | head -n 10 | while read f; do
           echo "--- $f ---"
