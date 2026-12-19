@@ -1,0 +1,1 @@
+package android.app; public class Notification { public String canal, titre, texte; }
