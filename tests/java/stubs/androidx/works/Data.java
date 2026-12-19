@@ -1,0 +1,3 @@
+package androidx.work; import java.util.*;
+public class Data { final Map<String,Object> m = new HashMap<>(); public String getString(String k){ return (String)m.get(k); } public int getInt(String k,int d){ Object o=m.get(k); return o==null?d:(Integer)o; }
+  public static class Builder { final Data d = new Data(); public Builder putString(String k,String v){ d.m.put(k,v); return this; } public Builder putInt(String k,int v){ d.m.put(k,v); return this; } public Data build(){ return d; } } }

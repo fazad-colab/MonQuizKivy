@@ -1,0 +1,3 @@
+package androidx.work; import java.util.concurrent.TimeUnit;
+public class PeriodicWorkRequest extends WorkRequest { public long periode; public static class Builder { final PeriodicWorkRequest r = new PeriodicWorkRequest();
+  public Builder(Class<? extends Worker> c, long p, TimeUnit u){ r.classe = c.getSimpleName(); r.periode = u.toMinutes(p); } public Builder setConstraints(Constraints c){ return this; } public PeriodicWorkRequest build(){ return r; } } }
