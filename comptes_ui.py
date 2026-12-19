@@ -135,7 +135,11 @@ class FonctionsComptes:
         self.page_mon_compte(confirmer)
 
     def _deconnecter(self):
-        self.api("/api/deconnexion", {}, timeout=6)            # le jeton est lu avant d'être effacé
+        jeton = self.jeton_compte
+        try:                                                   # dernier envoi de la progression des défis, PUIS déconnexion côté serveur
+            self.suivi_deconnexion(jeton, lambda: self.api("/api/deconnexion", {}, timeout=6, jeton=jeton))
+        except Exception:
+            self.api("/api/deconnexion", {}, timeout=6)
         self.jeton_compte = ""
         self.compte_hors_ligne = False
         self.nom_utilisateur = self.identifiant_joueur = self.ile_utilisateur = self.email_utilisateur = ""

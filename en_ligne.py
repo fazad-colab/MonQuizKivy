@@ -304,6 +304,10 @@ class FonctionsEnLigne:
                 elif err:
                     err(res.get("message", "erreur"))
                 return
+            try:
+                self.rappels_connecte()              # un échange réussi avec le serveur = « connecté » (repère du rappel de reconnexion)
+            except Exception:
+                pass
             if ok:
                 ok(res)
 

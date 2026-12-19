@@ -2,7 +2,7 @@
 """
 atelier_page.py — Espace Défis & Atelier de calcul (page HTML/JS de la surcouche de Locky, mode « atl »).
 
-Trois blocs JavaScript, tous 100 % hors ligne :
+Quatre blocs JavaScript, tous 100 % hors ligne :
  * MOTEUR   : analyseur, évaluateur, dérivation, comparaison de lignes (aucune bibliothèque) ;
  * CONTENU  : défis flash du jour (générés selon la date et le niveau), problèmes de la semaine, grands défis (30 jours),
               vérification des réponses, analyse de la logique d'un rapport rédigé, trophées ;
@@ -125,6 +125,11 @@ body.m-atl #atl{display:block}
 .atl-vote.on{color:#06130b;background:var(--cy)}
 #atlToast{position:absolute;left:12px;right:12px;top:58px;z-index:20;padding:10px 12px;font-size:12.5px;line-height:1.5;color:#fff;border:1px solid var(--or);background:rgba(18,12,36,.97);border-radius:6px;box-shadow:0 0 18px rgba(255,176,0,.35);opacity:0;transform:translateY(-14px);pointer-events:none;transition:all .25s}
 #atlToast.on{opacity:1;transform:none}
+.atl-cl{margin:0 0 4px;font-size:11px;line-height:1.4;color:var(--mut)}.atl-cl b{color:var(--cy)}
+.atl-bd small{display:block;margin-top:2px;font-size:9px;color:var(--or)}
+.atl-more{margin:-4px 0 10px;padding:8px;text-align:center;font:700 11px ui-monospace,monospace;color:var(--cy);border:1px dashed var(--cy);border-radius:5px;touch-action:manipulation}
+.atl-tag.atl-ok{color:var(--ok);border-color:var(--ok);background:rgba(57,255,136,.1)}
+.atl-att{margin-top:4px;font-size:11.5px;color:#8dffb8}.atl-att b{color:#fff}
 """
 
 HTML = r"""
@@ -143,7 +148,8 @@ HTML = r"""
     <div class="atl-big" id="atlNoteB" style="text-align:center" onclick="ATL.noteOk()">ENREGISTRER</div><div class="atl-big sec" style="text-align:center" onclick="ATL.fermerNote()">FERMER (le brouillon est gardé)</div></div>
   <div class="atl-feuille" id="atlAide"><h4>COMMENT ÇA MARCHE</h4>
     <p><b>🔥 Série</b> : valide chaque jour au moins un défi flash, une étape ou 3 lignes dans l'atelier pour garder ta série.</p>
-    <p><b>⏱️ Flash</b> : un petit problème par jour. <b>🧩 Problème</b> : plusieurs étapes sur quelques jours. <b>🏔️ Grand défi</b> : jusqu'à 30 jours, tu peux partir et revenir, tout est gardé.</p>
+    <p><b>⏱️ Flash</b> : un petit problème de ton programme ; dès que tu le réussis, le suivant arrive. <b>🧩 Problème</b> : plusieurs étapes sur quelques jours. <b>🏔️ Grand défi</b> : 20 questions + un rapport sur 30 jours, selon ta classe et ton programme ; tu peux partir et revenir, tout est gardé.</p>
+    <p><b>📚 Mes défis terminés</b> : relis à tout moment tes réponses, les solutions et les explications. <b>🏅 Trophées</b> : touche-en un pour voir comment le gagner.</p>
     <p><b>💡 Indices</b> : demande-les si tu bloques. Chacun réduit un peu la récompense, mais rien n'est bloqué.</p>
     <p><b>Écrire :</b> <code>2x</code> = 2×x · <code>x^2</code> = x² · <code>√(9)</code> · <code>1/2</code> · <code>int(x^2 ; x ; 0 ; 3)</code> = ∫ de 0 à 3 de x² dx. Les solutions multiples se séparent par « ; ».</p>
     <p>Tout est sauvegardé sur ton téléphone et fonctionne sans internet.</p>
@@ -151,7 +157,7 @@ HTML = r"""
 </div></div>
 """
 
-JS = r"""
+JS_MOTEUR = r"""
 var MOTEUR=(function(){
   var FN={sin:Math.sin,cos:Math.cos,tan:Math.tan,asin:Math.asin,acos:Math.acos,atan:Math.atan,sinh:Math.sinh,cosh:Math.cosh,tanh:Math.tanh,
     exp:Math.exp,ln:Math.log,log:Math.log10,sqrt:Math.sqrt,cbrt:Math.cbrt,abs:Math.abs,floor:Math.floor,ceil:Math.ceil,round:Math.round,sign:Math.sign};
@@ -583,23 +589,61 @@ var CONTENU=(function(){
     ['premier','Premier pas','🌱','Valider ta première ligne ou étape'],
     ['serie3','Série de 3','🔥','3 jours de suite'],
     ['serie7','Série de 7','⚡','7 jours de suite'],
+    ['serie14','Série de 14','🌟','14 jours de suite'],
     ['serie30','Série de 30','👑','30 jours de suite'],
+    ['serie60','Série de 60','💎','60 jours de suite'],
+    ['serie100','Série de 100','🏆','100 jours de suite'],
     ['flash10','10 flashs','⏱️','Réussir 10 défis flash'],
+    ['flash25','25 flashs','🚀','Réussir 25 défis flash'],
+    ['flash50','50 flashs','☄️','Réussir 50 défis flash'],
+    ['flash100','100 flashs','🌠','Réussir 100 défis flash'],
+    ['flashjour','Enchaîneur','🔁','Réussir 5 flashs le même jour'],
+    ['parfait5','Sans faute','✨','Réussir 5 flashs du premier coup'],
+    ['etapes25','25 étapes','📘','Valider 25 étapes de problèmes'],
+    ['etapes100','100 étapes','📚','Valider 100 étapes de problèmes'],
+    ['etapes250','250 étapes','🎓','Valider 250 étapes de problèmes'],
     ['semaine','Problème résolu','🧩','Terminer un problème de la semaine'],
+    ['semaine3','Triple problème','🧮','Terminer 3 problèmes de la semaine'],
+    ['semaine10','10 problèmes','🧠','Terminer 10 problèmes de la semaine'],
     ['grand','Grand défi','🏔️','Terminer un grand défi'],
-    ['logique','Esprit Logique','🧠','Une explication presque parfaite (5/6)'],
+    ['grand3','3 grands défis','⛰️','Terminer 3 grands défis'],
+    ['marathon','Marathonien','🏃','Terminer un défi de 20 questions ou plus'],
     ['sansindice','Sans indice','🎯','Terminer un problème sans aucun indice'],
+    ['sansind10','Autonome','🦅','Valider 10 étapes sans indice'],
+    ['persev','Persévérant','🔄','Valider une étape après 3 essais ratés'],
+    ['logique','Esprit Logique','🧠','Une explication presque parfaite (5/6)'],
+    ['logique3','Logique ×3','🔬','3 explications à 5/6 ou plus'],
+    ['logique6','Rapport parfait','💯','Une explication parfaite (6/6)'],
+    ['chap5','5 chapitres','🗺️','Réussir des questions dans 5 chapitres du programme'],
+    ['chap10','10 chapitres','🌍','Réussir des questions dans 10 chapitres du programme'],
+    ['maitrise','Spécialiste','🎖️','10 bonnes réponses dans un même chapitre'],
+    ['niveaux','Explorateur','🧭','Terminer un défi dans les 3 niveaux (collège, lycée, université)'],
+    ['carnet','Carnettiste','📓','Créer un carnet dans l’atelier libre'],
+    ['lignes50','50 lignes','✍️','Valider 50 lignes de calcul dans l’atelier'],
+    ['murvu','Curieux','👀','Visiter le mur des solutions'],
     ['partage','Partageur','🤝','Partager une solution à la communauté'],
+    ['partage3','Généreux','🤲','Partager 3 solutions à la communauté'],
     ['retenu','Solution retenue','⭐','Voir ta solution retenue sur le mur']
   ];
   return {NIV:NIV,flashDuJour:flashDuJour,BANQUE:BANQUE,verifier:verifier,analyserLogique:analyserLogique,CRIT:CRIT,BADGES:BADGES};
 })();
 
+"""
+
+JS_ATL = r"""
 var ATL=(function(){
   var M=MOTEUR,C=CONTENU,tab=0,clavier=true,vue='hub',defiId=null,cur=null,sheet='note',net={compte:false,co:false},mur={niveau:null,l:null,m:'',ouvert:null,charge:false};
+  var PROFIL={cl:''},vuePrec='hub',histoF='tous',troOuv=false,NUAGE={etat:''};
   var SOUM={brouillon:['📝','Brouillon : pas encore envoyé'],attente:['⏳','En attente de connexion : envoi automatique dès que tu es en ligne'],soumis:['📤','Envoyé : l\'équipe va le relire'],verifie:['✅','Vérifié par l\'équipe'],retenu:['⭐','Retenu : visible sur le mur des solutions'],refuse:['✖','Refusé']};
   var D=etatVide();
-  function etatVide(){return {v:2,carnets:[],cur:null,niveau:'college',defis:[],suivi:{hist:{},badges:{},nflash:0,netapes:0,nindices:0,nexpl:0,nfin:0},xpj:{d:'',n:0}};}
+  function suiviVide(){return {hist:{},badges:{},nflash:0,netapes:0,nindices:0,nexpl:0,nfin:0,nparfait:0,nsansind:0,nlog5:0,nlog6:0,npart:0,nlignes:0,chap:{},niv:{},persev:0,marathon:0,carnet:0,mur:0,hh:{}};}
+  function etatVide(){return {v:2,carnets:[],cur:null,niveau:'college',defis:[],suivi:suiviVide(),xpj:{d:'',n:0},sid:Math.random().toString(36).slice(2,7),cpt:{semaine:0,grand:0},classeMem:''};}
+  // complète un état enregistré par une version plus ancienne (rien n'est perdu)
+  function completer(){var v=suiviVide(),k;if(!D.suivi)D.suivi={};for(k in v)if(D.suivi[k]===undefined)D.suivi[k]=v[k];
+    if(!D.defis)D.defis=[];if(!D.niveau)D.niveau='college';if(!D.sid)D.sid=Math.random().toString(36).slice(2,7);if(!D.cpt)D.cpt={semaine:0,grand:0};if(D.classeMem===undefined)D.classeMem='';
+    D.defis.forEach(function(d){if(!d.journal)d.journal=[];});}
+  // classe utilisée pour générer les défis : celle du profil si elle appartient au niveau affiché, sinon une classe type du niveau
+  function classeEff(){return (PROFIL.cl&&GEN.niveauDe(PROFIL.cl)===D.niveau)?PROFIL.cl:GEN.classeDefaut(D.niveau);}
   function $(i){return document.getElementById(i);}
   function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
   function p2(n){return (n<10?'0':'')+n;}
@@ -629,7 +673,7 @@ var ATL=(function(){
     var c=carnet();if(c)c.maj=Date.now();
     try{LK.ev({a:'atl',k:'save',d:JSON.stringify(D),r:JSON.stringify(resume())});}catch(e){}
   }
-  function activite(k,n){var h=D.suivi.hist,j=iso();if(!h[j])h[j]={f:0,e:0,l:0};h[j][k]+=(n||1);}
+  function activite(k,n){var h=D.suivi.hist,j=iso();if(!h[j])h[j]={f:0,e:0,l:0};h[j][k]+=(n||1);var H=String(new Date().getHours());D.suivi.hh[H]=(D.suivi.hh[H]||0)+1;}   // hh : à quelle heure l'élève joue (pour proposer le bon moment)
   function actif(j){var h=D.suivi.hist[j];return !!h&&(h.f>0||h.e>0||h.l>=3);}
   function serie(){var j=iso(),n=0;if(!actif(j))j=plus(j,-1);while(actif(j)){n++;j=plus(j,-1);}return n;}
   function meilleureSerie(){var ks=Object.keys(D.suivi.hist).filter(actif).sort(),b=0,c=0,p=null;ks.forEach(function(k){c=(p&&ecart(p,k)===1)?c+1:1;if(c>b)b=c;p=k;});return b;}
@@ -638,15 +682,37 @@ var ATL=(function(){
   function nbOk(d){return d.etapes.filter(function(e){return e.ok;}).length;}
   function journal(d,k,m){d.journal.push({d:iso(),k:k,m:m});d.maj=Date.now();}
   function enCours(){return D.defis.filter(function(d){return d.type!=='flash'&&d.statut==='en_cours';}).sort(function(a,b){return b.maj-a.maj;});}
-  function flashDuJour(){
-    var j=iso(),id='f'+j+D.niveau,d=defiParId(id);
-    if(!d){var g=C.flashDuJour(D.niveau,j);
-      d={id:id,type:'flash',niv:D.niveau,t:g.t,ctx:'',debut:j,echeance:j,etapes:[{t:g.t,c:g.e,rep:g.rep,ind:g.ind,sol:g.sol,expl:g.expl,ok:false,iu:0}],statut:'en_cours',journal:[],maj:Date.now()};
-      D.defis.push(d);
-      var fl=D.defis.filter(function(x){return x.type==='flash';});if(fl.length>40){var vieux=fl.slice(0,fl.length-40).map(function(x){return x.id;});D.defis=D.defis.filter(function(x){return vieux.indexOf(x.id)<0;});}
-    }
+  // Flash : celui du jour (la mission quotidienne) est toujours prêt. Une fois réussi, un autre n'est généré QUE si l'élève le demande
+  // (bouton « Veux-tu un autre flash ? » en fin de flash, ou carte « Demander un autre flash » du journal) ; il peut refuser puis redemander plus tard.
+  function flashDuJourListe(){var j=iso(),base='f'+j+D.niveau,l=[],i=0,d;while((d=defiParId(i?base+'-'+i:base)))l.push(d),i++;return l;}
+  function flashEnCours(){var l=flashDuJourListe();for(var i=0;i<l.length;i++)if(l[i].statut!=='termine')return l[i];return null;}
+  function creerFlash(){
+    var j=iso(),base='f'+j+D.niveau,i=flashDuJourListe().length,id=i?base+'-'+i:base,g;
+    try{g=GEN.flash(D.niveau,classeEff(),j,i);}catch(e){g=C.flashDuJour(D.niveau,j,i);}
+    var d={id:id,type:'flash',niv:D.niveau,t:g.t,ctx:'',debut:j,echeance:j,etapes:[{t:g.t,c:g.e,rep:g.rep,ind:g.ind,sol:g.sol,expl:g.expl,ch:g.ch||'',ok:false,iu:0,er:0}],statut:'en_cours',journal:[],maj:Date.now(),err:0};
+    D.defis.push(d);
+    var fl=D.defis.filter(function(x){return x.type==='flash';});
+    if(fl.length>80){var vieux=fl.slice(0,fl.length-80).map(function(x){return x.id;});D.defis=D.defis.filter(function(x){return vieux.indexOf(x.id)<0;});}
     return d;
   }
+  // le flash à afficher dans le journal : le flash en cours, ou la mission du jour si rien n'a encore été joué, ou rien (tout est réussi : on attend la demande)
+  function flashDuJour(){var f=flashEnCours();if(f)return f;return flashDuJourListe().length?null:creerFlash();}
+  function nouveauFlash(){var f=flashEnCours()||creerFlash();sauver();ouvrir(f.id);}
+  function flashFaitsAuj(){var j=iso();return D.defis.filter(function(x){return x.type==='flash'&&x.statut==='termine'&&x.debut===j;}).length;}
+  // défis générés : une proposition est toujours prête ; dès qu'on en commence une, de nouvelles sont calculées (graine = installation + compteur)
+  function seedDe(type,k){return D.sid+':'+type+':'+((D.cpt[type]||0)+k);}
+  function proposer(type,k){var sd=seedDe(type,k),niv=D.niveau,cl=classeEff(),g=type==='grand'?GEN.grand(niv,cl,sd,k):GEN.probleme(niv,cl,sd,k);g.src='g'+GEN.hash(sd).toString(36);return g;}
+  function creerDefi(g){
+    var j=iso(),d={id:'d'+Date.now()+Math.random().toString(36).slice(2,4),src:g.src,type:g.type,niv:g.niv,cl:g.cl||'',t:g.t,ctx:g.ctx,debut:j,echeance:plus(j,g.jours),statut:'en_cours',journal:[],maj:Date.now(),err:0,
+      etapes:g.etapes.map(function(e){return {t:e.t,c:e.c,rep:e.rep,ind:e.ind,sol:e.sol,expl:e.expl||'',ch:e.ch||'',ok:false,iu:0,er:0};})};
+    journal(d,'debut','Défi commencé : '+g.t);D.defis.push(d);return d;}
+  function nouveauGen(type,k){
+    var g=proposer(type,k||0);
+    for(var i=0;i<D.defis.length;i++)if(D.defis[i].src===g.src&&D.defis[i].statut==='en_cours'){ouvrir(D.defis[i].id);return;}
+    var d=creerDefi(g);D.cpt[type]=(D.cpt[type]||0)+(type==='grand'?1:2);sauver();ouvrir(d.id);}
+  // « défi suivant » depuis un défi terminé : même type, même niveau, nouveau tirage
+  function suivantDe(id){var d=defiParId(id);if(!d)return;if(d.niv&&d.niv!==D.niveau)D.niveau=d.niv;
+    if(d.type==='flash')nouveauFlash();else nouveauGen(d.type,0);}
   function demarrer(src){
     for(var i=0;i<D.defis.length;i++)if(D.defis[i].src===src&&D.defis[i].statut==='en_cours'){ouvrir(D.defis[i].id);return;}
     var p=C.BANQUE.filter(function(x){return x.id===src;})[0];if(!p)return;
@@ -655,63 +721,165 @@ var ATL=(function(){
     journal(d,'debut','Défi commencé : '+p.t);D.defis.push(d);sauver();ouvrir(d.id);
   }
   function badge(id){if(D.suivi.badges[id])return false;D.suivi.badges[id]=iso();var b=C.BADGES.filter(function(x){return x[0]===id;})[0];recompense(5,0);return b?('🏅 Nouveau trophée : '+b[2]+' '+b[1]):false;}
+  function nbType(t){return D.defis.filter(function(d){return d.type===t&&d.statut==='termine';}).length;}
+  function chapMax(){var m=0,c=D.suivi.chap||{};for(var k in c)if(c[k]>m)m=c[k];return m;}
+  // [valeur actuelle, objectif] des trophées à compter (affiché sous un trophée verrouillé)
+  function progres(id){
+    var s=D.suivi,se=Math.max(serie(),0),h=s.hist[iso()]||{f:0},T={serie3:[se,3],serie7:[se,7],serie14:[se,14],serie30:[se,30],serie60:[se,60],serie100:[se,100],flash10:[s.nflash,10],flash25:[s.nflash,25],flash50:[s.nflash,50],flash100:[s.nflash,100],
+      flashjour:[h.f,5],parfait5:[s.nparfait,5],etapes25:[s.netapes,25],etapes100:[s.netapes,100],etapes250:[s.netapes,250],semaine3:[nbType('semaine'),3],semaine10:[nbType('semaine'),10],grand3:[nbType('grand'),3],
+      sansind10:[s.nsansind,10],logique3:[s.nlog5,3],chap5:[Object.keys(s.chap).length,5],chap10:[Object.keys(s.chap).length,10],maitrise:[chapMax(),10],niveaux:[Object.keys(s.niv).length,3],lignes50:[s.nlignes,50],partage3:[s.npart,3]},p=T[id];
+    return p?[Math.min(p[0],p[1]),p[1]]:null;}
   function verifBadges(){
-    var s=D.suivi,out=[],se=serie();
-    if(s.netapes+s.nflash>0||Object.keys(s.hist).some(actif))out.push(badge('premier'));
-    if(se>=3)out.push(badge('serie3'));if(se>=7)out.push(badge('serie7'));if(se>=30)out.push(badge('serie30'));
-    if(s.nflash>=10)out.push(badge('flash10'));
-    return out.filter(Boolean);
+    var s=D.suivi,out=[],se=serie(),h=s.hist[iso()]||{f:0};
+    var ok={premier:s.netapes+s.nflash>0||Object.keys(s.hist).some(actif),serie3:se>=3,serie7:se>=7,serie14:se>=14,serie30:se>=30,serie60:se>=60,serie100:se>=100,
+      flash10:s.nflash>=10,flash25:s.nflash>=25,flash50:s.nflash>=50,flash100:s.nflash>=100,flashjour:h.f>=5,parfait5:s.nparfait>=5,
+      etapes25:s.netapes>=25,etapes100:s.netapes>=100,etapes250:s.netapes>=250,semaine3:nbType('semaine')>=3,semaine10:nbType('semaine')>=10,grand3:nbType('grand')>=3,
+      marathon:!!s.marathon,sansind10:s.nsansind>=10,persev:!!s.persev,logique3:s.nlog5>=3,logique6:s.nlog6>=1,chap5:Object.keys(s.chap).length>=5,chap10:Object.keys(s.chap).length>=10,maitrise:chapMax()>=10,
+      niveaux:Object.keys(s.niv).length>=3,carnet:!!s.carnet,lignes50:s.nlignes>=50,murvu:!!s.mur,partage3:s.npart>=3};
+    C.BADGES.forEach(function(b){if(ok[b[0]]){var m=badge(b[0]);if(m)out.push(m);}});
+    return out;
   }
   var gainEnCours={rp:0,xp:0};
   function recompense(rp,xp){gainEnCours.rp+=rp;gainEnCours.xp+=xp;}
   function envoyerGain(){if(gainEnCours.rp||gainEnCours.xp){try{LK.ev({a:'atl',k:'rec',rp:gainEnCours.rp,xp:gainEnCours.xp});}catch(e){}gainEnCours={rp:0,xp:0};}}
+  // ---------------------------------------------------------------- fusion avec le serveur (même algorithme que suivi_fusion.py : la progression ne recule jamais)
+  var COMPT=['nflash','netapes','nindices','nexpl','nfin','nparfait','nsansind','nlog5','nlog6','npart','nlignes','persev','marathon','carnet','mur'],RANG={'':0,brouillon:1,attente:2,soumis:3,refuse:4,verifie:5,retenu:6};
+  function nn(x){x=Number(x);return isFinite(x)?x:0;}
+  function ni(x){return Math.trunc(nn(x));}
+  function isO(x){return !!x&&typeof x==='object'&&!Array.isArray(x);}
+  function ob(x){return isO(x)?x:{};}
+  function li(x){return Array.isArray(x)?x:[];}
+  function cp(x){return JSON.parse(JSON.stringify(x));}
+  function canon(x){if(Array.isArray(x))return '['+x.map(canon).join(',')+']';if(isO(x))return '{'+Object.keys(x).sort().map(function(k){return JSON.stringify(k)+':'+canon(x[k]);}).join(',')+'}';return JSON.stringify(x);}
+  function nbOkD(d){return li(ob(d).etapes).filter(function(e){return isO(e)&&e.ok;}).length;}
+  function cleD(d){var q={};Object.keys(d).forEach(function(k){if(k!=='soum')q[k]=d[k];});return [d.statut==='termine'?1:0,nbOkD(d),nn(d.maj),canon(q)];}
+  function cmpC(x,y){for(var i=0;i<x.length;i++){if(x[i]<y[i])return -1;if(x[i]>y[i])return 1;}return 0;}
+  function fusionDefi(a,b){
+    var gagne=cmpC(cleD(a),cleD(b))>=0,w=gagne?a:b,o=gagne?b:a,r=cp(w);
+    if(!r.soum&&o.soum)r.soum=cp(o.soum);
+    else if(r.soum&&o.soum&&(RANG[o.soum.statut||'']||0)>(RANG[r.soum.statut||'']||0)&&o.soum.sid)r.soum=cp(o.soum);
+    var ea=li(r.etapes),eb=li(o.etapes);
+    if(ea.length===eb.length){for(var i=0;i<ea.length;i++)if(isO(ea[i])&&!ea[i].ok&&isO(eb[i])&&eb[i].ok)ea[i]=cp(eb[i]);
+      if(ea.length&&ea.every(function(e){return isO(e)&&e.ok;}))r.statut='termine';}
+    return r;}
+  function fusion(a,b){
+    a=cp(ob(a));b=cp(ob(b));var out={v:2},sa=ob(a.suivi),sb=ob(b.suivi),s={},k,i;
+    Object.keys(sa).concat(Object.keys(sb)).forEach(function(k){if(COMPT.indexOf(k)<0&&['hist','badges','chap','niv','hh'].indexOf(k)<0){var x=sa[k],y=sb[k],num=function(v){return typeof v==='number';};s[k]=((k in sa)&&(k in sb)&&num(x)&&num(y))?Math.max(x,y):((k in sa)?x:y);}});
+    COMPT.forEach(function(k){s[k]=Math.max(ni(sa[k]),ni(sb[k]));});
+    var hist={};[ob(sa.hist),ob(sb.hist)].forEach(function(src){Object.keys(src).forEach(function(j){var h=ob(src[j]),c=hist[j]||(hist[j]={f:0,e:0,l:0});['f','e','l'].forEach(function(k){c[k]=Math.max(c[k],ni(h[k]));});});});s.hist=hist;
+    var bd={};[ob(sa.badges),ob(sb.badges)].forEach(function(src){Object.keys(src).forEach(function(k){var dt=String(src[k]);bd[k]=(k in bd)?(dt<bd[k]?dt:bd[k]):dt;});});s.badges=bd;
+    ['chap','hh'].forEach(function(nom){var cu={};[ob(sa[nom]),ob(sb[nom])].forEach(function(src){Object.keys(src).forEach(function(k){cu[k]=Math.max(cu[k]||0,ni(src[k]));});});s[nom]=cu;});
+    var nv={};[ob(sa.niv),ob(sb.niv)].forEach(function(src){Object.keys(src).forEach(function(k){nv[k]=1;});});s.niv=nv;
+    out.suivi=s;
+    var par={};li(a.defis).concat(li(b.defis)).forEach(function(d){if(!isO(d)||!d.id)return;var id=String(d.id);par[id]=(id in par)?fusionDefi(par[id],d):d;});
+    var defis=Object.keys(par).map(function(k){return par[k];}).sort(function(x,y){var p=String(x.debut||''),q=String(y.debut||'');if(p!==q)return p<q?-1:1;p=String(x.id);q=String(y.id);return p<q?-1:(p>q?1:0);});
+    var fl=defis.filter(function(d){return d.type==='flash';});
+    if(fl.length>80){var vieux=fl.slice(0,fl.length-80);defis=defis.filter(function(d){return vieux.indexOf(d)<0;});}
+    out.defis=defis;
+    var car={};li(a.carnets).concat(li(b.carnets)).forEach(function(c){if(!isO(c)||!c.id)return;var id=String(c.id);if(!(id in car)||cmpC([nn(c.maj),canon(c)],[nn(car[id].maj),canon(car[id])])>0)car[id]=c;});
+    out.carnets=Object.keys(car).map(function(k){return car[k];}).sort(function(x,y){var d=nn(y.maj)-nn(x.maj);if(d)return d;var p=String(x.id),q=String(y.id);return p<q?-1:(p>q?1:0);});
+    var ids=out.carnets.map(function(c){return String(c.id);});
+    out.cur=ids.indexOf(a.cur)>=0?a.cur:(ids.indexOf(b.cur)>=0?b.cur:null);
+    out.niveau=a.niveau||b.niveau||'college';
+    out.classeMem=('classeMem' in a)?a.classeMem:(b.classeMem||'');
+    out.sid=a.sid||b.sid||'';
+    var cpt={};[ob(a.cpt),ob(b.cpt)].forEach(function(src){Object.keys(src).forEach(function(k){cpt[k]=Math.max(cpt[k]||0,ni(src[k]));});});out.cpt=cpt;
+    var xa=ob(a.xpj),xb=ob(b.xpj),ka=[String(xa.d||''),ni(xa.n)],kb=[String(xb.d||''),ni(xb.n)];out.xpj=cmpC(ka,kb)>=0?xa:xb;
+    return out;}
+  // l'état fusionné venu du serveur (autre appareil, ou restauration) est intégré à l'état vivant sans rien perdre de ce qui vient d'être fait ici
+  function synchro(e){
+    if(!isO(e))return false;
+    var avant=canon(D),m=fusion(D,e);
+    if(canon(m)===canon(fusion(D,D)))return false;                       // le serveur n'apporte rien de nouveau
+    D=m;completer();
+    if(vue==='defi'&&!defiParId(defiId))vue='hub';
+    sauver();if(vue==='hub'||vue==='histo')rendre();
+    return true;}
+  // ---------------------------------------------------------------- « bon moment » : un trophée ou une récompense est à portée de main
+  var UNITE={flash:['flash','flashs'],etapes:['étape','étapes'],semaine:['problème','problèmes'],grand:['grand défi','grands défis'],sansind:['étape sans indice','étapes sans indice'],logique:['explication','explications'],chap:['chapitre','chapitres'],maitrise:['bonne réponse','bonnes réponses'],niveaux:['niveau','niveaux'],lignes:['ligne','lignes'],partage:['solution partagée','solutions partagées'],parfait:['flash du premier coup','flashs du premier coup'],flashjour:['flash aujourd\'hui','flashs aujourd\'hui']};
+  function opportunite(){
+    var s=D.suivi,se=serie(),fait=actif(iso()),best=null;
+    function nomB(id){var b=C.BADGES.filter(function(y){return y[0]===id;})[0];return b?b[2]+' « '+b[1]+' »':id;}
+    function cand(reste,id,t,solo){if(!best||reste<best.reste)best={reste:reste,id:id+':'+reste,t:t,solo:!!solo};}
+    [3,7,14,30,60,100].forEach(function(n){var id='serie'+n;if(s.badges[id]||se<1)return;var r=n-se;
+      if(fait&&r>=1&&r<=2)cand(r,id,'Encore '+r+' jour'+(r>1?'s':'')+' de série pour le trophée '+nomB(id)+' ! Reviens demain 🔥');
+      if(!fait&&r>=1&&r<=2)cand(r,id,'Valide un défi aujourd\'hui : plus que '+r+' jour'+(r>1?'s':'')+' pour le trophée '+nomB(id)+' 🔥',true);});
+    C.BADGES.forEach(function(b){var id=b[0];if(s.badges[id]||id.indexOf('serie')===0)return;var pg=progres(id);if(!pg)return;var reste=pg[1]-pg[0];if(reste<1)return;
+      if(reste<=3||pg[0]/pg[1]>=0.8){var u=UNITE[id.replace(/\d+$/,'')]||['étape','étapes'];cand(reste,id,'Plus que '+reste+' '+(reste>1?u[1]:u[0])+' pour le trophée '+nomB(id)+' ! +5 RP à gagner 🏅');}});
+    var a=enCours()[0];if(a&&nbOk(a)>=1){var r=a.etapes.length-nbOk(a);if(r>=1&&r<=2)cand(r,'defi'+a.id,'Plus que '+r+' étape'+(r>1?'s':'')+' pour terminer « '+a.t+' » et gagner ton bonus 🎁');}
+    return best?{id:best.id,t:best.t,solo:best.solo}:null;}
+  function meilleureHeure(){var hh=D.suivi.hh||{},b=-1,n=0;Object.keys(hh).forEach(function(h){if(hh[h]>n){n=hh[h];b=+h;}});return (b>=8&&b<=21&&n>=3)?b:17;}
   function resume(){
-    var a=enCours()[0],r={serie:serie(),fait:actif(iso()),flash:!!(defiParId('f'+iso()+D.niveau)&&defiParId('f'+iso()+D.niveau).statut==='termine'),maj:iso()};
+    var a=enCours()[0],r={serie:serie(),fait:actif(iso()),flash:flashFaitsAuj()>0,maj:iso()};
     if(a){var i=etapeCourante(a);r.titre=a.t;r.etape=nbOk(a);r.total=a.etapes.length;r.prochaine=i>=0?a.etapes[i].t:'';r.restants=ecart(iso(),a.echeance);r.type=a.type;}
+    try{var o=opportunite();if(o)r.opp=o;r.hh=meilleureHeure();}catch(e){}
     return r;
   }
   // ======================================================================= vues
   function barre(p,cl){return '<div class="atl-bar '+(cl||'')+'"><i style="width:'+Math.max(0,Math.min(100,p))+'%"></i></div>';}
   function majEntete(t,retour){$('atlTitre').innerHTML=esc(t);}
   function rendre(){
-    if(vue==='hub')hub();else if(vue==='defi')vueDefi();else if(vue==='atelier')vueAtelier();else if(vue==='carnet')vueCarnet();else if(vue==='mur')vueMur();
+    if(vue==='hub')hub();else if(vue==='histo')vueHisto();else if(vue==='defi')vueDefi();else if(vue==='atelier')vueAtelier();else if(vue==='carnet')vueCarnet();else if(vue==='mur')vueMur();
     majDock();
   }
+  function dateFr(j){var a=(j||'').split('-');return a.length===3?a[2]+'/'+a[1]+'/'+a[0]:'';}
+  function nuageHtml(){var n=NUAGE.etat,t={ok:['☁️','Progression sauvegardée sur ton compte'+(NUAGE.t?' · '+NUAGE.t:'')],attente:['⏳','Progression à envoyer dès que tu es en ligne'],nocompte:['🔒','Connecte-toi à ton compte (menu Compte) pour sauvegarder ta progression en ligne et la retrouver sur un autre téléphone'],en_cours:['🔄','Synchronisation…']}[n];
+    return t?'<div class="atl-cl atl-nuage">'+t[0]+' '+esc(t[1])+'</div>':'';}
+  function libClasse(){return (PROFIL.cl&&GEN.niveauDe(PROFIL.cl)===D.niveau)?PROFIL.cl:C.NIV[D.niveau];}
   function hub(){
     var j=iso(),se=serie(),h='';
     var pts='';for(var i=13;i>=0;i--){var jj=plus(j,-i);pts+='<span class="'+(actif(jj)?'on':'')+(i===0?' auj':'')+'" title="'+jj+'"></span>';}
-    var fl=defiParId('f'+j+D.niveau),flOk=fl&&fl.statut==='termine';
     h+='<div class="atl-jb"><div class="atl-flam">'+(se>0?'🔥':'🌑')+'<b>'+se+'</b><small>jour'+(se>1?'s':'')+' de suite</small></div>'+
        '<div class="atl-jbr"><div class="atl-pts">'+pts+'</div><div class="mut">Meilleure série : '+Math.max(meilleureSerie(),se)+' jour(s)</div>'+
        '<div class="mut">'+(actif(j)?'✔ Série sauvée pour aujourd\'hui':'⏳ Valide un défi aujourd\'hui pour '+(se>0?'garder ta série':'lancer ta série'))+'</div></div></div>';
     h+='<div class="atl-chips">';['college','lycee','univ'].forEach(function(n){h+='<span class="'+(D.niveau===n?'on':'')+'" onclick="ATL.niveau(\''+n+'\')">'+C.NIV[n]+'</span>';});h+='</div>';
+    h+='<div class="atl-cl">'+(PROFIL.cl?(GEN.niveauDe(PROFIL.cl)===D.niveau?'🎓 Défis adaptés au programme de <b>'+esc(PROFIL.cl)+'</b>':'🎓 Aperçu du niveau : programme de <b>'+esc(classeEff())+'</b> (ta classe : '+esc(PROFIL.cl)+')'):'🎓 Classe non renseignée : défis du programme de <b>'+esc(classeEff())+'</b>. Ajoute ta classe dans Mon compte.')+'</div>';
+    h+=nuageHtml();
+    var nf=flashFaitsAuj(),f=flashDuJour();
     h+='<div class="atl-sec">Défi flash du jour · 5 à 10 min</div>';
-    var f=flashDuJour();
-    h+='<div class="atl-card fl'+(flOk?' fait':'')+'" onclick="ATL.ouvrir(\''+f.id+'\')"><div class="atl-ci">⏱️</div><div class="atl-cb"><b>'+esc(f.t)+'</b><small>'+(flOk?'Réussi aujourd\'hui ✔ Reviens demain pour un nouveau défi.':'Un petit problème adapté à ton niveau. Garde ta série !')+'</small></div><span class="atl-tag">'+(flOk?'FAIT':'+3 RP')+'</span></div>';
+    if(f)h+='<div class="atl-card fl" onclick="ATL.ouvrir(\''+f.id+'\')"><div class="atl-ci">⏱️</div><div class="atl-cb"><b>'+esc(f.t)+'</b><small>'+(nf?'Flash n°'+(nf+1)+' du jour · '+nf+' réussi'+(nf>1?'s':'')+' aujourd\'hui.':'Un petit problème adapté à ta classe. Garde ta série !')+'</small></div><span class="atl-tag">+3 RP</span></div>';
+    else h+='<div class="atl-card fl" onclick="ATL.nouveauFlash()"><div class="atl-ci">➕</div><div class="atl-cb"><b>Demander un autre flash</b><small>✔ '+nf+' flash'+(nf>1?'s':'')+' réussi'+(nf>1?'s':'')+' aujourd\'hui. Envie d\'un autre ? Touche ici, quand tu veux.</small></div><span class="atl-tag">+3 RP</span></div>';
     var ec=enCours();
     if(ec.length){h+='<div class="atl-sec">Mes défis en cours</div>';
       ec.forEach(function(d){var i=etapeCourante(d),r=ecart(iso(),d.echeance),p=Math.round(100*nbOk(d)/d.etapes.length);
-        var inact=ecart(iso(dateDe(iso())),iso())||0;
         h+='<div class="atl-card" onclick="ATL.ouvrir(\''+d.id+'\')"><div class="atl-ci">'+(d.type==='grand'?'🏔️':'🧩')+'</div><div class="atl-cb"><b>'+esc(d.t)+'</b>'+
           '<small>Étape '+nbOk(d)+'/'+d.etapes.length+' validée'+(nbOk(d)>1?'s':'')+(i>=0?' · prochaine : '+esc(d.etapes[i].t):'')+'</small>'+barre(p)+
           '<small class="'+(r<0?'ret':'')+'">'+(r<0?'Délai conseillé dépassé de '+(-r)+' j : continue, rien n\'est perdu.':r===0?'Dernier jour conseillé':r+' jour'+(r>1?'s':'')+' conseillé'+(r>1?'s':''))+'</small></div><span class="atl-tag">'+p+'%</span></div>';});}
-    var dispo=C.BANQUE.filter(function(p){return p.niv===D.niveau&&!enCours().some(function(d){return d.src===p.id;});});
-    h+='<div class="atl-sec">Choisir un défi · '+C.NIV[D.niveau]+'</div>';
-    dispo.forEach(function(p){var fait=D.defis.some(function(d){return d.src===p.id&&d.statut==='termine';});
-      h+='<div class="atl-card" onclick="ATL.demarrer(\''+p.id+'\')"><div class="atl-ci">'+(p.type==='grand'?'🏔️':'🧩')+'</div><div class="atl-cb"><b>'+esc(p.t)+'</b><small>'+(p.type==='grand'?'Grand défi · jusqu\'à 30 jours':'Problème de la semaine · '+p.jours+' jours')+' · '+p.etapes.length+' étapes'+(fait?' · déjà réussi ✔':'')+'</small></div><span class="atl-tag">'+(p.type==='grand'?'GRAND':'SEMAINE')+'</span></div>';});
+    // propositions : toujours de nouveaux défis prêts (problèmes de la semaine, grand défi de 20 questions)
+    h+='<div class="atl-sec">Choisir un défi · '+esc(libClasse())+'</div>';
+    [['semaine',0],['semaine',1],['grand',0]].forEach(function(x){var g=proposer(x[0],x[1]),gr=x[0]==='grand';
+      h+='<div class="atl-card" onclick="ATL.nouveauGen(\''+x[0]+'\','+x[1]+')"><div class="atl-ci">'+(gr?'🏔️':'🧩')+'</div><div class="atl-cb"><b>'+esc(g.t)+'</b><small>'+
+        (gr?'Grand défi · jusqu\'à 30 jours · 20 questions + rapport<br>Programme : '+esc(g.chapitres.join(' · ')):'Problème de la semaine · '+g.jours+' jours · '+g.etapes.length+' étapes')+'</small></div><span class="atl-tag">'+(gr?'GRAND':'SEMAINE')+'</span></div>';});
+    var fin=D.defis.filter(function(d){return d.statut==='termine';}).length;
+    h+='<div class="atl-card" onclick="ATL.histo()"><div class="atl-ci">📚</div><div class="atl-cb"><b>Mes défis terminés</b><small>Relis tes réponses, les solutions et les explications de chaque défi réussi.</small></div><span class="atl-tag">'+fin+'</span></div>';
     h+='<div class="atl-sec">Mon atelier</div><div class="atl-card" onclick="ATL.versAtelier()"><div class="atl-ci">✍️</div><div class="atl-cb"><b>Atelier de calcul libre</b><small>Fais tes calculs ligne par ligne : chaque étape est vérifiée. '+D.carnets.length+' carnet(s).</small></div><span class="atl-tag">LIBRE</span></div>';
     h+='<div class="atl-card" onclick="ATL.versMur()"><div class="atl-ci">🧱</div><div class="atl-cb"><b>Mur des solutions</b><small>Les meilleures solutions retenues par l\'équipe. Lis, apprends, vote 👍.</small></div><span class="atl-tag">COMMUNAUTÉ</span></div>';
     var par=D.defis.filter(function(x){return x.soum;});
-    if(par.length){var cn={};par.forEach(function(x){cn[x.soum.statut]=(cn[x.soum.statut]||0)+1;});
-      h+='<div class="atl-sec">Mes solutions partagées</div><div class="atl-pars">';
+    if(par.length){h+='<div class="atl-sec">Mes solutions partagées</div><div class="atl-pars">';
       par.slice().sort(function(a,b){return b.maj-a.maj;}).forEach(function(x){var st=SOUM[x.soum.statut]||SOUM.soumis;h+='<div class="atl-par" onclick="ATL.ouvrir(\''+x.id+'\')"><span>'+st[0]+'</span><b>'+esc(x.t)+'</b><small>'+esc(st[1])+'</small></div>';});
       h+='</div>';}
-    if(typeof RAP!=='undefined')h+='<div class="atl-card" onclick="RAP.ouvrir()"><div class="atl-ci">🔔</div><div class="atl-cb"><b>Rappels</b><small>'+esc(RAP.resume())+'</small></div><span class="atl-tag">'+(RAP.actif()?'ACTIF':'OPTION')+'</span></div>';
-    var s=D.suivi,bd='';C.BADGES.forEach(function(b){var o=s.badges[b[0]];bd+='<div class="atl-bd'+(o?' on':'')+'" title="'+esc(b[3])+'"><i>'+(o?b[2]:'🔒')+'</i><span>'+esc(b[1])+'</span></div>';});
-    h+='<div class="atl-sec">Trophées · '+Object.keys(s.badges).length+'/'+C.BADGES.length+'</div><div class="atl-bds">'+bd+'</div>';
+    if(typeof RAP!=='undefined')h+='<div class="atl-card" onclick="RAP.ouvrir()"><div class="atl-ci">🔔</div><div class="atl-cb"><b>Notifications</b><small>'+esc(RAP.resume())+'</small></div><span class="atl-tag">'+(RAP.actif()?'ACTIF':'OPTION')+'</span></div>';
+    var s=D.suivi,bd='',vus=0,tot=C.BADGES.length,gag=Object.keys(s.badges).length;
+    C.BADGES.forEach(function(b){var o=s.badges[b[0]];if(!troOuv&&!o&&vus>=6)return;if(!o)vus++;var pg=o?null:progres(b[0]);
+      bd+='<div class="atl-bd'+(o?' on':'')+'" onclick="ATL.badgeInfo(\''+b[0]+'\')"><i>'+(o?b[2]:'🔒')+'</i><span>'+esc(b[1])+'</span>'+(pg?'<small>'+pg[0]+'/'+pg[1]+'</small>':'')+'</div>';});
+    h+='<div class="atl-sec">Trophées · '+gag+'/'+tot+'</div><div class="atl-bds">'+bd+'</div>';
+    if(gag<tot||troOuv)h+='<div class="atl-more" onclick="ATL.trophees()">'+(troOuv?'▲ Réduire la liste':'▼ Voir les '+tot+' trophées')+'</div>';
     h+='<div class="atl-stats"><div><b>'+s.nflash+'</b><span>flashs réussis</span></div><div><b>'+s.netapes+'</b><span>étapes validées</span></div><div><b>'+s.nfin+'</b><span>défis terminés</span></div><div><b>'+s.nindices+'</b><span>indices utilisés</span></div></div>';
     $('atlCorps').innerHTML=h;$('atlCorps').scrollTop=0;majEntete('JOURNAL DE BORD');
   }
+  // ---------------------------------------------------------------- défis terminés : liste consultable
+  function finDe(d){for(var i=d.journal.length-1;i>=0;i--)if(d.journal[i].k==='fin')return d.journal[i].d;return d.debut||'';}
+  function termines(){return D.defis.filter(function(d){return d.statut==='termine';}).sort(function(a,b){var x=finDe(a),y=finDe(b);return x===y?(b.maj||0)-(a.maj||0):(x<y?1:-1);});}
+  function vueHisto(){
+    var tous=termines(),l=tous.filter(function(d){return histoF==='tous'||(histoF==='flash'?d.type==='flash':histoF==='grand'?d.type==='grand':d.type==='semaine');}),h='<div class="atl-t">Mes défis terminés</div>';
+    h+='<div class="atl-vide">Touche un défi pour <b>relire tes réponses</b>, les solutions et les explications. Tu y as '+tous.length+' défi'+(tous.length>1?'s':'')+' terminé'+(tous.length>1?'s':'')+'.</div><div class="atl-chips">';
+    [['tous','Tous'],['flash','⏱️ Flash'],['semaine','🧩 Semaine'],['grand','🏔️ Grands']].forEach(function(f){h+='<span class="'+(histoF===f[0]?'on':'')+'" onclick="ATL.histoFiltre(\''+f[0]+'\')">'+f[1]+'</span>';});h+='</div>';
+    if(!l.length)h+='<div class="atl-vide">Aucun défi terminé dans cette catégorie pour l\'instant. Termine-en un : il apparaîtra ici.</div>';
+    l.slice(0,120).forEach(function(d){var iu=d.etapes.reduce(function(a,x){return a+(x.iu||0);},0);
+      h+='<div class="atl-card" onclick="ATL.ouvrir(\''+d.id+'\')"><div class="atl-ci">'+(d.type==='flash'?'⏱️':d.type==='grand'?'🏔️':'🧩')+'</div><div class="atl-cb"><b>'+esc(d.t)+'</b><small>Terminé le '+dateFr(finDe(d))+' · '+nbOk(d)+'/'+d.etapes.length+' étape'+(d.etapes.length>1?'s':'')+(iu?' · '+iu+' indice'+(iu>1?'s':''):' · sans indice')+(d.cl?' · '+esc(d.cl):'')+'</small></div><span class="atl-tag atl-ok">✔</span></div>';});
+    $('atlCorps').innerHTML=h;$('atlCorps').scrollTop=0;majEntete('DÉFIS TERMINÉS');
+  }
+  function attendu(rep){try{if(rep.type==='num')return M.nombre(rep.val);if(rep.type==='set')return rep.val.map(M.nombre).join(' et ');if(rep.type==='expr'||rep.type==='eq')return joli(rep.val);}catch(e){}return '';}
   function vueDefi(){
     var d=defiParId(defiId);if(!d){vue='hub';rendre();return;}
     var cu=etapeCourante(d),h='<div class="atl-t">'+esc(d.t)+'</div>';
@@ -722,11 +890,17 @@ var ATL=(function(){
       var etat=e.ok?'ok':(i===cu?'cour':'verr');
       h+='<div class="atl-st '+etat+'"><div class="atl-n">'+(e.ok?'✔':(i+1))+'</div><div class="atl-c"><div class="atl-sh"><b>'+esc(e.t)+'</b>'+(e.iu?'<span class="atl-tag">'+e.iu+' indice'+(e.iu>1?'s':'')+'</span>':'')+'</div>';
       if(etat!=='verr')h+='<div class="atl-sc">'+esc(e.c)+'</div>';
-      if(e.ok){h+=(e.ans?'<div class="atl-e">'+esc(joli(e.ans))+'</div>':'')+(e.expl?'<div class="atl-m">'+esc(e.expl)+'</div>':'');if(e.rapport)h+='<div class="atl-note">'+esc(e.rapport.slice(0,160))+(e.rapport.length>160?'…':'')+'</div>';}
+      if(e.ok){var at=e.rep&&e.rep.type!=='texte'?attendu(e.rep):'';
+        h+=(e.ans?'<div class="atl-e">'+esc(joli(e.ans))+'</div>':'')+(at?'<div class="atl-att">Réponse attendue : <b>'+esc(at)+'</b></div>':'')+(e.expl?'<div class="atl-m">'+esc(e.expl)+'</div>':'');
+        if(e.rapport)h+='<div class="atl-note">'+esc(d.statut==='termine'?e.rapport:e.rapport.slice(0,160)+(e.rapport.length>160?'…':''))+'</div>';}
       if(i===cu){for(var k=0;k<e.iu;k++)h+='<div class="atl-hint">💡 '+esc(e.ind[k])+'</div>';if(e.note)h+='<div class="atl-note">💬 '+esc(e.note)+'</div>';}
       h+='</div></div>';
     });
-    if(d.statut==='termine'){h+='<div class="atl-fin">🎉 <b>Défi terminé !</b><br>'+(d.type==='flash'?'Reviens demain pour un nouveau flash.':'Tu peux relire ton parcours ci-dessous.')+'</div>';}
+    if(d.statut==='termine'){
+      var iu=d.etapes.reduce(function(a,x){return a+(x.iu||0);},0);
+      h+='<div class="atl-fin">🎉 <b>Défi terminé !</b>'+(finDe(d)?' le '+dateFr(finDe(d)):'')+'<br>'+nbOk(d)+'/'+d.etapes.length+' étape'+(d.etapes.length>1?'s':'')+' · '+(iu?iu+' indice'+(iu>1?'s':''):'sans indice')+' · '+(d.err||0)+' essai'+((d.err||0)>1?'s':'')+' raté'+((d.err||0)>1?'s':'')+'<br><span class="mut">Relis tes réponses et les solutions ci-dessous.</span></div>';
+      if(d.type==='flash')h+='<div class="atl-fin" style="margin-top:8px"><b>Veux-tu un autre flash ?</b><br><span class="mut">Tu peux dire non : tu pourras toujours en demander un depuis le journal.</span></div><button class="atl-big" onclick="ATL.suivantDe(\''+d.id+'\')">⏱️ OUI, UN AUTRE FLASH</button><button class="atl-big sec" onclick="ATL.retour()">NON, PAS MAINTENANT</button>';
+      else h+='<button class="atl-big" onclick="ATL.suivantDe(\''+d.id+'\')">'+(d.type==='grand'?'🏔️ NOUVEAU GRAND DÉFI':'🧩 NOUVEAU PROBLÈME')+'</button>';}
     if(d.statut==='termine'&&d.type!=='flash'){
       var so=d.soum,st=so?(SOUM[so.statut]||SOUM.soumis):null,peut=!so||so.statut==='brouillon'||so.statut==='refuse';
       h+='<div class="atl-part"><b>🤝 Partage ta solution</b>'+
@@ -734,8 +908,10 @@ var ATL=(function(){
         (so&&so.note?'<small class="'+(so.statut==='refuse'?'ret':'')+'">'+esc(so.note)+'</small>':'')+
         (peut?'<button class="atl-big" onclick="ATL.partager()">'+(so&&so.statut==='refuse'?'✎ Corriger et renvoyer':'📤 Partager ma solution')+'</button>':'')+'</div>';}
     if(d.journal.length){h+='<div class="atl-sec">Journal du défi</div>';d.journal.slice(-12).reverse().forEach(function(j){h+='<div class="atl-jr"><span>'+j.d.slice(5).split('-').reverse().join('/')+'</span>'+esc(j.m)+'</div>';});}
+    if(d.statut==='termine'&&d.type!=='flash')h+='<button class="atl-big sec" onclick="ATL.retour()">↩ '+(vuePrec==='histo'?'RETOUR À MES DÉFIS TERMINÉS':'RETOUR AU JOURNAL')+'</button>';
     $('atlCorps').innerHTML=h;
     var cs=document.querySelector('#atlCorps .atl-st.cour');if(cs)cs.scrollIntoView({block:'center'});
+    else if(d.statut==='termine')$('atlCorps').scrollTop=0;
     majEntete(d.type==='flash'?'DÉFI FLASH':d.type==='grand'?'GRAND DÉFI':'PROBLÈME');
   }
   function vueAtelier(){
@@ -777,25 +953,30 @@ var ATL=(function(){
     var i=etapeCourante(d),e=d.etapes[i];
     if(e.rep.type==='texte'){note(true,'rapport');return;}
     var txt=$('atlIn').value.trim(),r=C.verifier(e.rep,txt);
-    if(!r.ok){msg('✖ '+r.m,'ko');journal(d,'essai','Essai raté à « '+e.t+' »');sauver();return;}
+    if(!r.ok){d.err=(d.err||0)+1;e.er=(e.er||0)+1;msg('✖ '+r.m,'ko');journal(d,'essai','Essai raté à « '+e.t+' »');sauver();return;}
     etapeOk(d,e,txt);
   }
   function etapeOk(d,e,txt,rapport){
     e.ok=true;e.ans=txt||'';e.date=iso();if(rapport)e.rapport=rapport;
-    var rp,xp,flash=d.type==='flash';
-    if(flash){rp=3;xp=5;D.suivi.nflash++;activite('f');}
-    else{rp=Math.max(1,(d.type==='grand'?6:4)-Math.min(e.iu,3));xp=8;D.suivi.netapes++;activite('e');}
+    var rp,xp,flash=d.type==='flash',S=D.suivi;
+    if(e.ch)S.chap[e.ch]=(S.chap[e.ch]||0)+1;
+    if(!e.iu)S.nsansind++;if((e.er||0)>=3)S.persev=1;
+    if(flash){rp=3;xp=5;S.nflash++;activite('f');if(!d.err)S.nparfait++;}
+    else{rp=Math.max(1,(d.type==='grand'?6:4)-Math.min(e.iu,3));xp=8;S.netapes++;activite('e');}
     recompense(rp,xp);journal(d,'etape','Étape validée : '+e.t+(e.iu?' ('+e.iu+' indice'+(e.iu>1?'s':'')+')':''));
-    var out=['✔ Étape validée ! +'+rp+' RP'];
+    var out=['✔ Étape validée ! +'+rp+' RP'],fini=false;
     if(nbOk(d)===d.etapes.length){
-      d.statut='termine';D.suivi.nfin++;journal(d,'fin','Défi terminé');
+      fini=true;d.statut='termine';S.nfin++;S.niv[d.niv||D.niveau]=1;if(d.etapes.length>=20)S.marathon=1;journal(d,'fin','Défi terminé');
       var tot=d.etapes.reduce(function(a,x){return a+x.iu;},0);
       if(!flash){var bonus=d.type==='grand'?25:10;recompense(bonus,15);out.push('🎉 Défi terminé ! Bonus +'+bonus+' RP');
         var b=badge(d.type==='grand'?'grand':'semaine');if(b)out.push(b);if(tot===0){b=badge('sansindice');if(b)out.push(b);}}
+      else out.push('🎉 Flash réussi ! Tu peux en demander un autre.');
     }
-    var bb=verifBadges();bb.forEach(function(x){out.push(x);});
-    $('atlIn').value='';sauver();envoyerGain();msg(out.join('<br>'),'ok');rendre();
-    if(d.statut==='termine')msg(out.join('<br>'),'ok');
+    verifBadges().forEach(function(x){out.push(x);});
+    $('atlIn').value='';sauver();envoyerGain();
+    rendre();
+    if(fini)toast(out.join('<br>'));else msg(out.join('<br>'),'ok');
+    if(!fini&&out.length>1)toast(out.slice(1).join('<br>'));
   }
   function indice(){
     var d=defiParId(defiId);if(!d)return;var i=etapeCourante(d);if(i<0)return;var e=d.etapes[i];
@@ -835,7 +1016,7 @@ var ATL=(function(){
       a.ok.forEach(function(x){h+='✔ '+esc(x)+'<br>';});a.manque.forEach(function(x){h+='✖ <b>'+esc(x[0])+'</b> : '+esc(x[1])+'<br>';});
       if(a.court)h+='⚠ Ton rapport est un peu court : développe tes explications.<br>';
       if(a.score>=4&&!a.court){
-        D.suivi.nexpl++;recompense(5,5);var out=[];if(a.score>=5){var b=badge('logique');if(b)out.push(b);}
+        D.suivi.nexpl++;recompense(5,5);var out=[];if(a.score>=5){D.suivi.nlog5++;if(a.score>=6)D.suivi.nlog6++;var b=badge('logique');if(b)out.push(b);}
         $('atlNote').classList.remove('on');etapeOk(d,d.etapes[i],'',t);if(out.length)msg($('atlMsg').innerHTML+'<br>'+out.join('<br>'),'ok');
         return;
       }
@@ -863,7 +1044,7 @@ var ATL=(function(){
   function soumRes(cid,r){
     var d=parCid(cid);if(!d)return;
     if(r.ok&&r.attente){d.soum.statut='attente';toast('⏳ Pas de connexion : ta solution sera envoyée automatiquement dès que tu seras en ligne.');}
-    else if(r.ok){d.soum.statut=r.statut||'soumis';d.soum.sid=r.id;d.soum.note='';journal(d,'partage','Solution reçue par le serveur');var b=badge('partage');toast('📤 Solution envoyée ! L\'équipe va la relire.'+(b?'<br>'+b:''));envoyerGain();}
+    else if(r.ok){d.soum.statut=r.statut||'soumis';d.soum.sid=r.id;d.soum.note='';journal(d,'partage','Solution reçue par le serveur');D.suivi.npart++;var b=badge('partage'),bb=verifBadges();toast('📤 Solution envoyée ! L\'équipe va la relire.'+(b?'<br>'+b:'')+(bb.length?'<br>'+bb.join('<br>'):''));envoyerGain();}
     else{d.soum.statut='brouillon';d.soum.note=r.m||'Envoi impossible.';toast('✖ '+esc(d.soum.note));}
     sauver();if(vue==='defi'||vue==='hub')rendre();
   }
@@ -883,7 +1064,7 @@ var ATL=(function(){
     if(chg){sauver();envoyerGain();if(vue==='defi'||vue==='hub')rendre();}
   }
   function reclamRes(id,rp){if(rp>0)toast('🎉 +'+rp+' RP pour ta solution validée !');}
-  function versMur(){mur.niveau=mur.niveau||D.niveau;mur.l=null;mur.m='';mur.ouvert=null;mur.charge=true;vue='mur';msg('','');rendre();
+  function versMur(){mur.niveau=mur.niveau||D.niveau;mur.l=null;mur.m='';mur.ouvert=null;mur.charge=true;vue='mur';msg('','');D.suivi.mur=1;var bm=verifBadges();if(bm.length){toast(bm.join('<br>'));envoyerGain();}sauver();rendre();
     try{LK.ev({a:'atl',k:'mur',niveau:mur.niveau});}catch(e){}}
   function vueMur(){
     var h='<div class="atl-t">Mur des solutions</div><div class="atl-vide">Les solutions <b>retenues</b> par l\'équipe. Lis comment d\'autres ont raisonné, et vote 👍 pour celles qui t\'ont aidé.</div><div class="atl-chips">';
@@ -903,7 +1084,7 @@ var ATL=(function(){
   // ======================================================================= atelier libre (carnet)
   function nouveau(titre,consigne,premiere){
     var c={id:'c'+Date.now(),titre:titre||'Mon carnet',consigne:consigne||'',lignes:[],maj:Date.now()};
-    D.carnets.unshift(c);D.cur=c.id;vue='carnet';if(premiere)$('atlIn').value=premiere;sauver();rendre();msg('','');
+    D.carnets.unshift(c);D.cur=c.id;vue='carnet';D.suivi.carnet=1;var bc=verifBadges();if(premiere)$('atlIn').value=premiere;sauver();rendre();msg('','');if(bc.length){toast(bc.join('<br>'));envoyerGain();}
   }
   function verdict(prev,cur){var r=M.comparer(prev,cur);return {v:r.ok===true?'ok':r.ok==='conseq'?'conseq':r.ok===false?'ko':'indet',m:r.msg};}
   function recalc(c){for(var i=0;i<c.lignes.length;i++){var l=c.lignes[i];if(i===0){l.v='';l.m='';continue;}try{var r=verdict(c.lignes[i-1].e,l.e);l.v=r.v;l.m=r.m;}catch(er){l.v='indet';l.m=er.message;}}}
@@ -924,7 +1105,7 @@ var ATL=(function(){
     var l={e:e,n:'',v:'',m:''};
     if(c.lignes.length){try{var r=verdict(c.lignes[c.lignes.length-1].e,e);l.v=r.v;l.m=r.m;}catch(er2){msg('⚠ '+er2.message,'ko');return;}}
     c.lignes.push(l);var bonus=substitution(c,l);$('atlIn').value='';
-    if(l.v==='ok'){activite('l');msg('Bravo ! Ligne '+c.lignes.length+' validée. ✔'+bonus,'ok');var bb=verifBadges();if(bb.length)msg($('atlMsg').innerHTML+'<br>'+bb.join('<br>'),'ok');envoyerGain();}
+    if(l.v==='ok'){activite('l');D.suivi.nlignes++;msg('Bravo ! Ligne '+c.lignes.length+' validée. ✔'+bonus,'ok');var bb=verifBadges();if(bb.length)msg($('atlMsg').innerHTML+'<br>'+bb.join('<br>'),'ok');envoyerGain();}
     else if(l.v==='ko')msg('Hum… '+l.m,'ko');else if(l.v==='conseq'||l.v==='indet')msg(l.m,'cq');else msg('Première ligne enregistrée. Continue avec la suivante !','ok');
     sauver();rendre();
   }
@@ -955,20 +1136,24 @@ var ATL=(function(){
   }
   function init(){kbd();var i=$('atlIn');if(i)i.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();ajouter();}});}
   document.addEventListener('DOMContentLoaded',init);
-  function ouvrir(id){aller('defi',id);}
+  function ouvrir(id){vuePrec=(vue==='histo')?'histo':'hub';aller('defi',id);}
   function aller(v,id){vue=v;if(id)defiId=id;msg('','');$('atlIn').value='';rendre();}
   return {
     rafraichir:function(){if(vue==='hub'&&$('atlCorps'))hub();},
-    charger:function(d,cible,reseau){if(reseau)net=reseau;try{D=(d&&d.v===2)?d:migrer(d);}catch(e){D=etatVide();}
-      if(!D.suivi)D.suivi=etatVide().suivi;if(!D.defis)D.defis=[];if(!D.niveau)D.niveau='college';
+    charger:function(d,cible,reseau,profil){if(reseau)net=reseau;PROFIL={cl:GEN.classeNorm(profil&&profil.classe)};try{D=(d&&d.v===2)?d:migrer(d);}catch(e){D=etatVide();}
+      completer();
+      if(PROFIL.cl&&D.classeMem!==PROFIL.cl){D.classeMem=PROFIL.cl;D.niveau=GEN.niveauDe(PROFIL.cl);}      // la classe du profil choisit le niveau affiché
       tab=0;kbd();gainEnCours={rp:0,xp:0};
       if(cible==='atelier')vue='atelier';else vue='hub';
       msg('','');rendre();},
     afficher:function(){if(!$('atlKbd').innerHTML)kbd();},
     fermer:function(){sauver();LK.fermer();},
-    retour:function(){if(vue==='hub')ATL.fermer();else if(vue==='carnet')aller('atelier');else aller('hub');},
+    retour:function(){if(vue==='hub')ATL.fermer();else if(vue==='carnet')aller('atelier');else if(vue==='defi'&&vuePrec==='histo')aller('histo');else aller('hub');},
     niveau:function(n){D.niveau=n;sauver();rendre();},
-    ouvrir:ouvrir,demarrer:demarrer,versAtelier:function(){aller('atelier');},
+    ouvrir:ouvrir,demarrer:demarrer,nouveauGen:nouveauGen,nouveauFlash:nouveauFlash,suivantDe:suivantDe,versAtelier:function(){aller('atelier');},
+    synchro:synchro,nuage:function(o){NUAGE=o||{etat:''};if(vue==='hub')rendre();},histo:function(){aller('histo');},histoFiltre:function(f){histoF=f;rendre();},trophees:function(){troOuv=!troOuv;rendre();},
+    badgeInfo:function(id){var b=C.BADGES.filter(function(x){return x[0]===id;})[0];if(!b)return;var o=D.suivi.badges[id],pg=o?null:progres(id);
+      toast(b[2]+' <b>'+esc(b[1])+'</b><br>'+esc(b[3])+(o?'<br>✔ Obtenu le '+dateFr(o):(pg?'<br>Progression : '+pg[0]+'/'+pg[1]:'')));},
     nouveau:nouveau,modele:function(i){var m=MODELES[i];nouveau(m[0],m[2],m[3]);},
     ouvrirCarnet:function(id){D.cur=id;aller('carnet');},
     supprCarnet:function(id){D.carnets=D.carnets.filter(function(c){return c.id!==id;});if(D.cur===id)D.cur=null;sauver();rendre();},
@@ -980,8 +1165,11 @@ var ATL=(function(){
     murOuvrir:function(id){mur.ouvert=mur.ouvert===id?null:id;rendre();},voter:function(id){try{LK.ev({a:'atl',k:'vote',id:id});}catch(e){}},
     soumRes:soumRes,soumSync:soumSync,reclamRes:reclamRes,murRes:murRes,voteRes:voteRes,
     note:note,noteOk:noteOk,fermerNote:function(){$('atlNote').classList.remove('on');},
-    _t:{D:function(){return D;},net:function(n){net=n;},envoyer:envoyer,serie:serie,flash:flashDuJour,etapeOk:etapeOk,resume:resume,demarrer:demarrer,verifBadges:verifBadges}
+    _t:{D:function(){return D;},net:function(n){net=n;},envoyer:envoyer,serie:serie,flash:flashDuJour,nouveauFlash:nouveauFlash,fusion:fusion,etapeOk:etapeOk,resume:resume,demarrer:demarrer,verifBadges:verifBadges,proposer:proposer,defi:function(){return defiParId(defiId);},vue:function(){return vue;}}
   };
   function migrer(d){var n=etatVide();if(d&&d.carnets){n.carnets=d.carnets;n.cur=d.cur||null;n.xpj=d.xpj||n.xpj;}return n;}
 })();
 """
+
+from defis_generateur import JS_GEN          # générateur illimité de défis (par classe et par chapitre du programme)
+JS = JS_MOTEUR + JS_GEN + JS_ATL

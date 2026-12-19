@@ -52,6 +52,10 @@ class FonctionsBoite:
             b["messages"].sort(key=lambda m: m["id"])
             del b["messages"][:-300]
             b["dernier_id"] = max(b["dernier_id"], int(res.get("dernier_id", 0)))
+            try:
+                self.rappels_curseurs(msg=b["dernier_id"])           # les messages déjà affichés dans l'app ne sont pas ré-annoncés par une notification
+            except Exception:
+                pass
             for cid, st in (res.get("mes_statuts") or {}).items():
                 for e in b["envoyes"]:
                     if e["cid"] == cid:

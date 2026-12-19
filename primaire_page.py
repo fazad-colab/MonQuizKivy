@@ -285,7 +285,7 @@ var PRM=(function(){
        '<div class="prm-flam e">⭐<b>'+D.etoiles+'</b><small>étoile'+(D.etoiles>1?'s':'')+'</small></div></div>';
     h+='<div class="prm-chips">';C.NIV.forEach(function(n,i){h+='<span class="'+(D.niv===i?'on':'')+'" onclick="PRM.niveau('+i+')">'+n+'</span>';});h+='</div>';
     h+='<div class="prm-jour'+(fait?' fait':'')+'" onclick="PRM.jour()"><div class="prm-jg">'+(fait?'✅':'🚀')+'</div><div><b>Mission du jour</b><span>'+(fait?'Bravo ! Tu peux rejouer pour gagner plus d\'étoiles.':'5 questions pour t\'entraîner à trouver le nombre caché.')+'</span></div></div>';
-    if(typeof RAP!=='undefined')h+='<div class="prm-rap" onclick="RAP.ouvrir()"><i>🔔</i><div><b>Rappels'+(RAP.actif()?' · activés ✔':'')+'</b><span>'+esc(RAP.resume())+'</span></div></div>';
+    if(typeof RAP!=='undefined')h+='<div class="prm-rap" onclick="RAP.ouvrir()"><i>🔔</i><div><b>Notifications'+(RAP.actif()?' · activées ✔':'')+'</b><span>'+esc(RAP.resume())+'</span></div></div>';
     h+=outilCarte();
     h+='<div class="prm-sec">Choisis ton jeu</div><div class="prm-grid">';
     C.ORDRE.forEach(function(t){var T=C.TYPES[t],b=(D.types[t]||{}).best||0;
