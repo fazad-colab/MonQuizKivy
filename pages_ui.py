@@ -173,8 +173,8 @@ class FonctionsPages:
             n = int(self.boite_non_lus())
         except Exception:
             pass
-        return [{"k": "accueil", "i": "🏠", "l": "Accueil"}, {"k": "trophees", "i": "🏆", "l": "Trophées"},
-                {"k": "realisations", "i": "🎖️", "l": "Réalisations"}, {"k": "avis", "i": "✉️", "l": "Avis", "n": n}, {"k": "quitter", "i": "⏻", "l": "Quitter"}]
+        return [{"k": "accueil", "i": "🏠", "l": "Accueil"}, {"k": "rangs", "i": "🏆", "l": "Rangs"},
+                {"k": "profil", "i": "👤", "l": "Profil"}, {"k": "avis", "i": "✉️", "l": "Avis", "n": n}, {"k": "quitter", "i": "⏻", "l": "Quitter"}]
 
     def quitter_application(self):
         try:
@@ -224,8 +224,8 @@ class FonctionsPages:
                 cb(e.get("d") or {})                      # la page reste ouverte : le formulaire affiche lui-même les erreurs
         elif k == "dock":
             v = e.get("v")
-            acts = {"accueil": lambda: self.afficher_menu_principal_modes(), "trophees": lambda: self.page_trophees(),
-                    "realisations": lambda: self.page_realisations(), "avis": lambda: self.page_avis(), "quitter_ok": lambda: self.quitter_application()}
+            acts = {"accueil": lambda: self.afficher_menu_principal_modes(), "rangs": lambda: self.page_salle_rangs(),
+                    "profil": lambda: self.page_profil(), "avis": lambda: self.page_avis(), "quitter_ok": lambda: self.quitter_application()}
             if v in acts:
                 self._page_executer(acts[v])
         elif k == "btn":
@@ -269,11 +269,8 @@ class FonctionsPages:
         R = self.reglage                                # Paramètres généraux : chaque outil peut être masqué
         c = []
         if R("carte_scanner"):
-            c.append({"t": "Scanner un énoncé", "d": "Photographie un exercice : je lis le texte sans internet, puis j'étudie la fonction, je dérive, je résous…", "i": "📷",
+            c.append({"t": "Scanner un énoncé", "d": "Photographie (ou écris) un exercice entier : je lis le texte sans internet puis je le corrige question par question, avec tous les calculs détaillés.", "i": "📷",
                       "col": "#ff2bd6", "tag": "NOUVEAU", "etat": "new", "cb": lambda: self.page_scanner()})
-        if R("carte_etude"):
-            c.append({"t": "Étude de fonctions", "d": "Tape ou colle un énoncé : j'étudie la fonction pas à pas, avec tableau de variations et courbe animée.", "i": "📐",
-                      "col": "#ffb000", "tag": "NOUVEAU", "etat": "new", "cb": lambda: self.page_etude()})
         if R("carte_graphes"):
             c.append({"t": "Graphes", "d": "Trace plusieurs courbes, zoome du bout des doigts, trouve racines, extremums et intersections.", "i": "📈",
                       "col": "#00f0ff", "tag": "NOUVEAU", "etat": "new", "cb": lambda: self.page_graphes()})
@@ -294,11 +291,11 @@ class FonctionsPages:
         n = self._nb_activites_debloquees()
         R = self.reglage                                # Paramètres généraux : cartes activées / désactivées
         espace = [
-            {"t": "Salle des rangs & statistiques", "d": "Ton grade, tes badges, tes graphiques et ton rival.", "i": "🏆", "col": AMBRE,
-             "cb": lambda: self.afficher_sous_menu_evolution(None)}]
+            {"t": "Salle des rangs & statistiques", "d": "Ton grade, tes trophées, tes réalisations, tes statistiques et ton rival.", "i": "🏆", "col": AMBRE,
+             "cb": lambda: self.page_salle_rangs()}]
         outils = self._outils_cartes()
         if outils:
-            espace.append({"t": "Outils & laboratoires", "d": "Scanner, étude de fonctions, graphes, atelier de calcul et laboratoire 3D, réunis au même endroit.", "i": "🧰",
+            espace.append({"t": "Outils & laboratoires", "d": "Scanner-correcteur d'énoncés, graphes, atelier de calcul et laboratoire 3D, réunis au même endroit.", "i": "🧰",
                            "col": "#ff2bd6", "tag": "NOUVEAU", "etat": "new", "cb": lambda: self.page_outils()})
         if R("carte_calculatrice"):
             lib, ic, desc = self.outil_calcul_info()
@@ -309,8 +306,6 @@ class FonctionsPages:
             espace.append(carte)
         espace.append({"t": "Mes cours", "d": "Cours, formules et exercices corrigés — avec barre de recherche.", "i": "📚", "col": VIOLET, "tag": "NOUVEAU", "etat": "new",
                        "cb": lambda: self.page_cours()})
-        espace.append({"t": "Trophées et réalisations", "d": "100 trophées, points d'activité et récompenses à réclamer.", "i": "🏆", "col": AMBRE,
-                       "cb": lambda: self.page_realisations()})
         if R("carte_avis"):
             espace.append({"t": "Avis", "d": "Annonces, mises à jour et retour d'information au développeur.", "i": "💬", "col": CYAN,
                            "tag": ("%d" % self.boite_non_lus()) if self.boite_non_lus() else "", "cb": lambda: self.page_avis()})

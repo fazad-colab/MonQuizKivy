@@ -57,6 +57,7 @@ HTML = r"""
   <div id="graFeuille"></div>
   <div id="graAide"><h4>COMMENT TRACER</h4>
     <p><b>Fonction</b> : <code>y = x^2 - 2</code> ou juste <code>sin(x)</code>.<br><b>Équation</b> (cercle, ellipse…) : <code>x^2 + y^2 = 25</code>.<br><b>Polaire</b> : <code>r = 2sin(3θ)</code>.<br><b>Paramétrique</b> : <code>(cos(t) ; sin(2t))</code>.<br><b>Inégalité</b> (zone colorée) : <code>y &gt; x^2 - 1</code>.</p>
+    <p><b>Domaine de définition</b> : ajoute-le après une virgule. <code>y = x^2 , x ∈ [-2 ; 3]</code> · <code>y = √(x) , x &gt;= 0</code> · <code>y = 1/x , x ≠ 0</code> · <code>-1 &lt; x &lt;= 4</code>. La courbe s'arrête exactement à ses bornes (rond plein = borne incluse, rond creux = exclue) et ne se prolonge jamais, même en zoomant ou en te déplaçant.</p>
     <p><b>Curseurs</b> : écris <code>y = a*x + b</code>, des curseurs a et b apparaissent : bouge-les et la courbe suit en direct.</p>
     <p><b>Doigts</b> : glisse pour déplacer, pince pour zoomer, double tape pour zoomer, tape une courbe pour lire x et y. <b>◉ Points</b> : racines, maximums, minimums et intersections. <b>⟿ Trace</b> : suis la courbe avec le doigt. <b>▦ Table</b> : tableau de valeurs.</p>
     <p>Tout est calculé sur ton téléphone, sans internet.</p>
@@ -68,7 +69,7 @@ JS = r"""
 var GRC=(function(){
   var M=MOTEUR,TAU=2*Math.PI;
   var COUL=['#00f0ff','#ff2bd6','#39ff88','#ffb000','#b388ff','#ff5c7a','#4dabff','#ffd400'];
-  var EXEMPLES=['y = x^2 - 2','y = sin(x)','x^2 + y^2 = 25','r = 2sin(3θ)','(cos(t) ; sin(2t))','y > x^2 - 1','y = a*x + b'];
+  var EXEMPLES=['y = x^2 - 2','y = sin(x)','x^2 + y^2 = 25','r = 2sin(3θ)','(cos(t) ; sin(2t))','y > x^2 - 1','y = a*x + b','y = x^2 , x ∈ [-2 ; 3]','y = 1/x , x ≠ 0','y = ln(x) , x ∈ ]0 ; 5]'];
   // ---------------------------------------------------------------- lecture d'une saisie
   function prep(t){return String(t).replace(/θ|theta/gi,'t').replace(/≤/g,'<=').replace(/≥/g,'>=').replace(/\s+/g,' ').trim();}
   function fermante(s,i){var d=0;for(var k=i;k<s.length;k++){if(s[k]==='(')d++;else if(s[k]===')'){d--;if(d===0)return k;}}return -1;}
@@ -77,7 +78,7 @@ var GRC=(function(){
   function sans(l,exc){return l.filter(function(v){return exc.indexOf(v)<0;});}
   function comp(texte){var a=M.parse(texte);return {a:a,f:M.compiler(a),v:listeVars(a)};}
   // retourne {kind:'expl'|'impl'|'ineg'|'pol'|'par', f, g?, op?, params:[...], texte} ou {err:'message'}
-  function analyser(texte){
+  function analyserBase(texte){
     var s=prep(texte);if(!s)return {err:'Écris une équation ou une fonction.'};
     try{
       if(s[0]==='('&&fermante(s,0)===s.length-1){
@@ -98,6 +99,105 @@ var GRC=(function(){
       return {kind:'expl',f:T.f,params:sans(T.v,['x']),texte:s};
     }catch(e){return {err:e.message||'Expression illisible.'};}
   }
+
+  // ---------------------------------------------------------------- DOMAINE DE DÉFINITION (saisi par l'élève)
+  //   y = x^2 , x ∈ [-2 ; 3]      y = √(x) , x >= 0      y = 1/x { x ≠ 0 }      y = ln(x) sur ]0 ; 5]      (cos(t) ; sin(t)) , t ∈ [0 ; π]
+  //   -2 <= x <= 3      x > 1 et x ≠ 4      x ∈ ]-∞ ; 0[ ∪ ]2 ; +∞[
+  // La courbe est ALORS un objet fixe : elle ne dépasse jamais ses bornes, quel que soit le zoom ou le déplacement.
+  var RE_REL=/(<=|>=|≤|≥|<|>|≠|!=|∈|\bin\b)/;
+  function extraireDomaine(s){
+    s=String(s||'');var d=0,pos=-1,clause='',m;
+    for(var i=0;i<s.length&&pos<0;i++){var c=s[i];
+      if(c==='(')d++;else if(c===')')d--;
+      else if(d===0){
+        if(c==='{'){pos=i;clause=s.slice(i+1).replace(/\}\s*$/,'');}
+        else if((c===','||c===';')&&!(c===','&&/\d/.test(s[i-1]||'')&&/\d/.test(s[i+1]||''))&&RE_REL.test(s.slice(i+1))&&/[xyt]|θ/.test(s.slice(i+1))){pos=i;clause=s.slice(i+1);}
+        else if(c==='∈'){var j=i-1;while(j>=0&&s[j]===' ')j--;if(j>=0&&/[xyt]/.test(s[j])){pos=j;clause=s.slice(j);}}
+        else if(c===' '&&(m=/^ (?:sur|pour|si|avec|for|on)\s+/i.exec(s.slice(i)))){pos=i;clause=s.slice(i+m[0].length);}
+      }}
+    if(pos<0)return null;
+    var reste=s.slice(0,pos).replace(/[\s,;]+$/,'').replace(/\s+(?:sur|pour|si|avec|for|on)$/i,'');
+    clause=clause.trim();if(!reste||!clause)return null;
+    return {reste:reste,clause:clause};
+  }
+  function borne(txt){
+    var u=String(txt).trim().replace(/θ|theta/gi,'t');
+    if(/^\+?\s*(∞|inf|infini|infinity)$/i.test(u))return Infinity;
+    if(/^[-−–]\s*(∞|inf|infini|infinity)$/i.test(u))return -Infinity;
+    u=u.replace(/(\d),(\d)/g,'$1.$2');
+    var v;try{v=comp(u).f(0,0,0,{});}catch(e){throw new Error('Borne illisible : « '+txt.trim()+' ».');}
+    if(typeof v!=='number'||isNaN(v))throw new Error('Borne illisible : « '+txt.trim()+' ».');
+    return v;
+  }
+  function inter(A,B){var out=[];A.forEach(function(a){B.forEach(function(b){
+    var lo=a.a,lc=a.ac,hi=a.b,hc=a.bc;
+    if(b.a>lo||(b.a===lo&&!b.ac)){lo=b.a;lc=b.ac&&(b.a!==a.a||a.ac);}
+    if(b.b<hi||(b.b===hi&&!b.bc)){hi=b.b;hc=b.bc&&(b.b!==a.b||a.bc);}
+    if(lo<hi||(lo===hi&&lc&&hc))out.push({a:lo,b:hi,ac:lc&&isFinite(lo),bc:hc&&isFinite(hi)});});});return out;}
+  function unionTri(L){L.sort(function(a,b){return a.a-b.a;});var o=[];L.forEach(function(q){var d=o[o.length-1];
+    if(d&&(q.a<d.b||(q.a===d.b&&(q.ac||d.bc)))){if(q.b>d.b||(q.b===d.b&&q.bc)){d.b=q.b;d.bc=q.bc;}}else o.push({a:q.a,b:q.b,ac:q.ac,bc:q.bc});});return o;}
+  function morceau(c,v,ex){                      // un morceau (sans « et » ni « ∪ ») -> liste d'intervalles ; remplit ex pour « ≠ »
+    c=c.trim();var m;
+    if(m=/^[xyt]\s*(?:∈|\bin\b)\s*(.+)$/i.exec(c))c=m[1].trim();
+    if(/^[\[\]]/.test(c)&&/[\[\]]$/.test(c)){
+      var ouv=c[0]===']'?false:true,fer=c[c.length-1]==='['?false:true,corps=c.slice(1,-1),k=corps.indexOf(';');
+      if(k<0){var vi=[],q=-1;for(var z=0;z<corps.length;z++)if(corps[z]===',')vi.push(z);if(vi.length===1)k=vi[0];}
+      if(k<0)throw new Error('Intervalle illisible : écris [a ; b].');
+      var a=borne(corps.slice(0,k)),b=borne(corps.slice(k+1));
+      if(a>b)throw new Error('Intervalle vide : la borne de gauche dépasse celle de droite.');
+      return [{a:a,b:b,ac:ouv&&isFinite(a),bc:fer&&isFinite(b)}];
+    }
+    if(/ℝ|\\mathbb/.test(c)){var r=[{a:-Infinity,b:Infinity,ac:false,bc:false}];if(/\*/.test(c))ex.push(0);return r;}
+    if(m=/^[xyt]\s*(?:≠|!=)\s*(.+)$/.exec(c)){ex.push(borne(m[1]));return [{a:-Infinity,b:Infinity,ac:false,bc:false}];}
+    var parts=c.replace(/\s+/g,'').split(/(<=|>=|≤|≥|<|>|=)/);          // chaîne : a < x <= b ; x > a ; a <= x
+    if(parts.length<3)throw new Error('Domaine illisible : « '+c+' ».');
+    var iv={a:-Infinity,b:Infinity,ac:false,bc:false},vu=false;
+    for(var i=1;i<parts.length;i+=2){
+      var L=parts[i-1],op=parts[i].replace('≤','<=').replace('≥','>='),Rr=parts[i+1],isL=(L===v),isR=(Rr===v);
+      if(!isL&&!isR)throw new Error('Le domaine doit parler de '+v+' (ex. : '+v+' ≥ 0).');
+      vu=true;var val=borne(isL?Rr:L);if(!isL)op=({'<':'>','>':'<','<=':'>=','>=':'<=','=':'='})[op];
+      if(op==='>'||op==='>='){if(val>iv.a||(val===iv.a&&op==='>')){iv.a=val;iv.ac=(op==='>=')&&isFinite(val);}}
+      else if(op==='<'||op==='<='){if(val<iv.b||(val===iv.b&&op==='<')){iv.b=val;iv.bc=(op==='<=')&&isFinite(val);}}
+      else{iv.a=val;iv.b=val;iv.ac=iv.bc=true;}
+    }
+    if(!vu||iv.a>iv.b||(iv.a===iv.b&&!(iv.ac&&iv.bc)))throw new Error('Ce domaine est vide.');
+    return [iv];
+  }
+  function parserDomaine(clause,v){
+    clause=clause.replace(/θ|theta/gi,'t').replace(/\bU\b/g,'∪');
+    var ex=[],tout=[{a:-Infinity,b:Infinity,ac:false,bc:false}];
+    clause.split(/\s+(?:et|and)\s+|&|∧/).forEach(function(cl){
+      var u=[];cl.split(/∪|\s+ou\s+|\s+or\s+/).forEach(function(p){u=u.concat(morceau(p,v,ex));});
+      tout=inter(tout,unionTri(u));});
+    if(!tout.length)throw new Error('Ce domaine est vide.');
+    var dom={ivs:tout,ex:ex,v:v,texte:clause.trim()};
+    dom.dans=function(x){if(!(x===x))return false;for(var i=0;i<dom.ivs.length;i++){var q=dom.ivs[i];
+      if((x>q.a||(x===q.a&&q.ac))&&(x<q.b||(x===q.b&&q.bc))){for(var j=0;j<dom.ex.length;j++)if(Math.abs(x-dom.ex[j])<=1e-12*Math.max(1,Math.abs(dom.ex[j])))return false;return true;}}return false;};
+    return dom;
+  }
+  function analyser(texte){
+    var brut=String(texte==null?'':texte),dm=null,dom=null,res;
+    try{dm=extraireDomaine(brut);}catch(e){dm=null;}
+    if(!dm)return analyserBase(brut);
+    res=analyserBase(dm.reste);if(res.err)return res;
+    try{
+      var attendu=(res.kind==='pol'||res.kind==='par')?'t':'x',v0=/\b([xyt])\b/.exec(dm.clause.replace(/θ|theta/gi,'t')),v=v0?v0[1]:attendu;
+      if(res.kind==='impl'||res.kind==='ineg'){if(v!=='x'&&v!=='y')throw new Error('Pour cette courbe, écris le domaine avec x ou y.');}
+      else if(v!==attendu)throw new Error(attendu==='x'?'Pour y = f(x), écris le domaine avec x (ex. : x ∈ [-2 ; 3]).':'Pour une courbe en t ou θ, écris le domaine avec t (ex. : t ∈ [0 ; π]).');
+      dom=parserDomaine(dm.clause,v);
+    }catch(e){return {err:e.message||'Domaine illisible.'};}
+    res.dom=dom;res.base=dm.reste;res.domTxt=dom.texte;res.f0=res.f;
+    var f=res.f,g=res.g;
+    if(res.kind==='expl'){res.f=function(x,y,t,p){return dom.dans(x)?f(x,y,t,p):NaN;};}
+    else if(res.kind==='pol'||res.kind==='par'){
+      res.f=function(x,y,t,p){return dom.dans(t)?f(x,y,t,p):NaN;};
+      if(g)res.g=function(x,y,t,p){return dom.dans(t)?g(x,y,t,p):NaN;};
+      var lo=dom.ivs[0].a,hi=dom.ivs[dom.ivs.length-1].b;
+      res.t0=isFinite(lo)?lo:(res.kind==='pol'?0:-10);res.t1=isFinite(hi)?hi:(res.kind==='pol'?12*Math.PI:10);
+      if(res.t1<=res.t0)res.t1=res.t0+1;
+    }else{res.f=function(x,y,t,p){return dom.dans(dom.v==='y'?y:x)?f(x,y,t,p):NaN;};}
+    return res;
+  }
   // ---------------------------------------------------------------- repère
   function bornes(v){var hx=v.W/(2*v.sx),hy=v.H/(2*v.sx);return {x0:v.cx-hx,x1:v.cx+hx,y0:v.cy-hy,y1:v.cy+hy};}
   function px(v,x){return (x-(v.cx-v.W/(2*v.sx)))*v.sx;}
@@ -108,12 +208,36 @@ var GRC=(function(){
   function fmt(x,pas){if(!isFinite(x))return '';if(Math.abs(x)<pas*1e-6)return '0';var d=Math.max(0,Math.min(8,-Math.floor(Math.log10(pas))));
     if(Math.abs(x)>=1e6||(pas<1e-6))return x.toExponential(2).replace('.',',');return x.toFixed(d).replace('.',',').replace('-','−');}
   // ---------------------------------------------------------------- tracés (ctx 2D ; tout en pixels)
-  function expl(ctx,f,p,v,pas){
+  function expl(ctx,f,p,v,pas,dom){
     var H=v.H,b=bornes(v),pen=false,ppy=0;ctx.beginPath();
+    if(dom){                                           // courbe À DOMAINE : on trace morceau par morceau, bornes exactes, jamais au-delà
+      var dx=pas/v.sx;
+      dom.ivs.forEach(function(iv){
+        var lo=Math.max(iv.a,b.x0),hi=Math.min(iv.b,b.x1);if(lo>hi)return;
+        var n=Math.max(1,Math.ceil((hi-lo)/dx)),pn=false,py=0;
+        for(var i=0;i<=n;i++){var x=(i===n)?hi:lo+i*dx,tr=false;
+          for(var e=0;e<dom.ex.length;e++)if(Math.abs(x-dom.ex[e])<dx*.5)tr=true;
+          var y=tr?NaN:f(x,0,0,p);if(!isFinite(y)){pn=false;continue;}
+          var Y=(b.y1-y)*v.sx;if(Y>1e5)Y=1e5;else if(Y<-1e5)Y=-1e5;var X=(x-b.x0)*v.sx;
+          if(pn&&Math.abs(Y-py)<=H*2.5)ctx.lineTo(X,Y);else ctx.moveTo(X,Y);pn=true;py=Y;}
+      });
+      ctx.stroke();return;
+    }
     for(var X=0;X<=v.W+pas;X+=pas){var x=b.x0+X/v.sx,y=f(x,0,0,p);if(!isFinite(y)){pen=false;continue;}
       var Y=(b.y1-y)*v.sx;if(Y>1e5)Y=1e5;else if(Y<-1e5)Y=-1e5;
       if(pen&&Math.abs(Y-ppy)<=H*2.5)ctx.lineTo(X,Y);else ctx.moveTo(X,Y);pen=true;ppy=Y;}
     ctx.stroke();
+  }
+  // ronds aux extrémités du domaine : plein = borne incluse, creux = borne exclue ; creux aussi pour une valeur interdite (x ≠ a)
+  function marques(ctx,f0,p,v,dom,coul,fond){
+    var b=bornes(v),pts=[],eps=1e-7;
+    function val(x,cote){var y=f0(x,0,0,p);if(!isFinite(y))y=f0(x+cote*eps*Math.max(1,Math.abs(x)),0,0,p);return y;}
+    dom.ivs.forEach(function(iv){
+      if(isFinite(iv.a)&&iv.a>=b.x0&&iv.a<=b.x1)pts.push({x:iv.a,y:val(iv.a,1),plein:iv.ac});
+      if(isFinite(iv.b)&&iv.b>=b.x0&&iv.b<=b.x1)pts.push({x:iv.b,y:val(iv.b,-1),plein:iv.bc});});
+    dom.ex.forEach(function(e){if(e>=b.x0&&e<=b.x1)pts.push({x:e,y:val(e,1),plein:false});});
+    pts.forEach(function(q){if(!isFinite(q.y))return;var X=px(v,q.x),Y=py(v,q.y);if(Y<-8||Y>v.H+8)return;
+      ctx.beginPath();ctx.arc(X,Y,4.6,0,6.2832);ctx.fillStyle=q.plein?coul:fond;ctx.fill();ctx.lineWidth=2;ctx.strokeStyle=coul;ctx.stroke();});
   }
   function courbe(ctx,fx,fy,p,v,t0,t1,n){          // paramétrique (fx(t), fy(t)) ou polaire (fy = null : r = fx(t))
     var seuil=3*Math.max(v.W,v.H),pen=false,ox=0,oy=0;ctx.beginPath();
@@ -202,7 +326,7 @@ var GRC=(function(){
     }
     return out;
   }
-  return {COUL:COUL,EXEMPLES:EXEMPLES,analyser:analyser,bornes:bornes,px:px,py:py,mx:mx,my:my,pasNice:pasNice,fmt:fmt,expl:expl,courbe:courbe,impl:impl,ineg:ineg,zeros:zeros,extrema:extrema,remarquables:remarquables,prep:prep};
+  return {COUL:COUL,EXEMPLES:EXEMPLES,analyser:analyser,bornes:bornes,px:px,py:py,mx:mx,my:my,pasNice:pasNice,fmt:fmt,expl:expl,marques:marques,courbe:courbe,impl:impl,ineg:ineg,zeros:zeros,extrema:extrema,remarquables:remarquables,prep:prep};
 })();
 
 var GRA=(function(){
@@ -233,7 +357,7 @@ var GRA=(function(){
     if(!S.exprs.length){h='<div class="gra-ex">Essaie : '+G.EXEMPLES.map(function(t,i){return '<span onclick="GRA.ex('+i+')">'+esc(t)+'</span>';}).join('')+'</div>';}
     S.exprs.forEach(function(e,i){
       var bad=e.an&&e.an.err;
-      h+='<div class="gra-r'+(i===S.sel?' sel':'')+(e.on===false?' off':'')+'"><i style="background:'+G.COUL[e.c%G.COUL.length]+'" onclick="GRA.bascule('+i+')"></i><span onclick="GRA.choisir('+i+')">'+esc(e.t)+(bad?' <em>⚠ '+esc(e.an.err)+'</em>':'')+'</span><b onclick="GRA.editer('+i+')">✎</b><b onclick="GRA.suppr('+i+')">✕</b></div>';
+      h+='<div class="gra-r'+(i===S.sel?' sel':'')+(e.on===false?' off':'')+'"><i style="background:'+G.COUL[e.c%G.COUL.length]+'" onclick="GRA.bascule('+i+')"></i><span onclick="GRA.choisir('+i+')">'+esc(e.t)+(bad?' <em>⚠ '+esc(e.an.err)+'</em>':'')+(e.an&&e.an.domTxt?' <em style="color:var(--or)">· '+esc(e.an.domTxt)+'</em>':'')+'</span><b onclick="GRA.editer('+i+')">✎</b><b onclick="GRA.suppr('+i+')">✕</b></div>';
     });
     $('graList').innerHTML=h;
   }
@@ -276,10 +400,10 @@ var GRA=(function(){
       ctx.strokeStyle=G.COUL[e.c%G.COUL.length];ctx.lineWidth=1.6;ctx.setLineDash(a.op.length===1?[7,5]:[]);G.impl(ctx,a.f,S.p,v,q?6:3);ctx.setLineDash([]);});
     S.exprs.forEach(function(e,i){var a=e.an;if(!a||a.err||e.on===false||a.kind==='ineg')return;
       ctx.strokeStyle=G.COUL[e.c%G.COUL.length];ctx.lineWidth=i===S.sel?3.4:2.2;ctx.shadowColor=ctx.strokeStyle;ctx.shadowBlur=i===S.sel?8:0;
-      if(a.kind==='expl')G.expl(ctx,a.f,S.p,v,q?2:1);
+      if(a.kind==='expl'){G.expl(ctx,a.f0||a.f,S.p,v,q?2:1,a.dom||null);if(a.dom)G.marques(ctx,a.f0,S.p,v,a.dom,ctx.strokeStyle,'#07060f');}
       else if(a.kind==='impl')G.impl(ctx,a.f,S.p,v,q?6:3);
-      else if(a.kind==='pol')G.courbe(ctx,a.f,null,S.p,v,0,12*Math.PI,q?1500:4000);
-      else if(a.kind==='par')G.courbe(ctx,a.f,a.g,S.p,v,-10,10,q?1500:4000);
+      else if(a.kind==='pol')G.courbe(ctx,a.f,null,S.p,v,a.t0==null?0:a.t0,a.t1==null?12*Math.PI:a.t1,q?1500:4000);
+      else if(a.kind==='par')G.courbe(ctx,a.f,a.g,S.p,v,a.t0==null?-10:a.t0,a.t1==null?10:a.t1,q?1500:4000);
       ctx.shadowBlur=0;});
     if(S.pts&&ptsC){ptsC.forEach(function(p){var X=G.px(v,p.x),Y=G.py(v,p.y);if(X<-5||X>W+5||Y<-5||Y>H+5)return;
       ctx.beginPath();ctx.arc(X,Y,5,0,6.2832);ctx.fillStyle='#07060f';ctx.fill();ctx.lineWidth=2;ctx.strokeStyle=p.type==='intersection'?'#ffffff':G.COUL[(S.exprs[p.i]||{c:0}).c%G.COUL.length];ctx.stroke();});}
@@ -373,7 +497,7 @@ var GRA=(function(){
     centrer:function(){S.vw={cx:0,cy:0,sx:40};cur=null;info('');plan(false);sauver();},
     points:function(){S.pts=!S.pts;ptsC=S.pts?G.remarquables(S.exprs,S.p,vue()):null;outils();dessiner();sauver();if(S.pts&&!ptsC.length)msg('Aucun point remarquable dans cette fenêtre : déplace ou dézoome.');},
     trace:function(){S.trace=!S.trace;if(!S.trace){cur=null;info('');plan(false);}else if(S.sel<0&&S.exprs.length)S.sel=0;outils();msg(S.trace?'Trace activée : glisse le doigt pour suivre la courbe choisie.':'');},
-    etudier:function(){var e=S.exprs[S.sel];if(!e||!e.an||e.an.kind!=='expl'){msg('Choisis d\'abord une fonction y = f(x) dans la liste.');return;}try{LK.ev({a:'etu',k:'etudier',expr:e.t.replace(/^\s*(?:y|[a-z]\s*\(\s*x\s*\))\s*=\s*/i,'')});}catch(x){}},
+    etudier:function(){var e=S.exprs[S.sel];if(!e||!e.an||e.an.kind!=='expl'){msg('Choisis d\'abord une fonction y = f(x) dans la liste.');return;}try{LK.ev({a:'etu',k:'etudier',expr:(e.an.base||e.t).replace(/^\s*(?:y|[a-z]\s*\(\s*x\s*\))\s*=\s*/i,'')});}catch(x){}},
     ajouterTexte:function(t){$('graIn').value=String(t);ajouter();},
     tableau:tableau,pasTable:function(f){pasTab=pasTab*f;tableau();},
     feuille:function(o){$('graFeuille').classList.toggle('on',o);},

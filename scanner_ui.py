@@ -82,11 +82,12 @@ class FonctionsScanner:
         elif k == "ocr_part":
             self._scn_recevoir(e)
         elif k == "etudier":
-            t = str(e.get("texte") or "")[:1500].strip()
+            t = str(e.get("texte") or "")[:6000].strip()
             if t:
-                self.page_etude(t)
+                self.scanner_corriger(t)
         elif k == "saisie":
-            self.page_etude()
+            ov = self.locky_overlay
+            ov.js("SCN.saisieLibre()")
 
     # ---- prise de vue
     def _scn_lier(self):

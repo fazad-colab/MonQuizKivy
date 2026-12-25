@@ -139,6 +139,14 @@ class LockyOverlay:
 
     def regler_mode(self, mode):
         self.mode = mode
+        try:
+            self.app.musique_pour_mode(mode)
+        except Exception:
+            pass
+        try:                                   # une page HTML est ouverte : Kivy ne décale plus la fenêtre (c'est la page qui gère le clavier)
+            Window.softinput_mode = "below_target" if mode == "avatar" else ""
+        except Exception:
+            pass
         if mode == "avatar":
             self.app._page_courante_active = False            # plus de page en cours : on est sur l'écran de jeu
         self._dernier_layout = None
@@ -447,6 +455,15 @@ class FonctionsLocky:
                    "evolution", "ia", "parametres"}
         if evt in ctx_evt:
             self._locky_ctx = evt
+            try:
+                self.musique_pour_signal(evt)               # musique propre à l'écran (dossiers musiques/…)
+            except Exception:
+                pass
+        if evt == "niveau":
+            try:
+                self.son_niveau()
+            except Exception:
+                pass
         self._locky_t_activite = time.time()
         kw.setdefault("nom", getattr(self, "nom_utilisateur", "") or "")
         if evt in ("niveau", "jour"):
@@ -567,6 +584,11 @@ class FonctionsLocky:
             self.etude_evenement(e)
         elif a == "scn":
             self.scanner_evenement(e)
+        elif a == "bug":                                       # erreur JavaScript de l'interface HTML
+            self.bug_evenement_js(e)
+        elif a == "son":                                       # son demandé par la page (récompense, …)
+            if e.get("k") == "recompense":
+                self.son_recompense()
         elif a == "calc":
             self.locky_ouvrir_calculatrice()
         elif a == "pos":                                       # petit Locky posé (mode page) : bord + hauteur

@@ -59,7 +59,8 @@ class FonctionsBoite:
             for cid, st in (res.get("mes_statuts") or {}).items():
                 for e in b["envoyes"]:
                     if e["cid"] == cid:
-                        e.update(st)
+                        e.update({k: v for k, v in st.items() if k in ("statut", "reponse")})
+                self._boite_recompense(cid, st)
             sent = {e["cid"] for e in envoyes}
             for e in envoyes:
                 b["envoyes"].append({"cid": e["cid"], "texte": e["texte"], "categorie": e["categorie"], "ts": e.get("ts", time.time()), "statut": "nouveau", "reponse": ""})
@@ -77,6 +78,30 @@ class FonctionsBoite:
 
         self.api("/api/boite/sync", corps, ok, ko, timeout=8)
         return True
+
+    # ------------------------------------------------------------------ récompense d'une proposition validée (solution, bug, erreur, manque)
+    def _boite_recompense(self, cid, st):
+        """Le développeur a VALIDÉ ma proposition et accordé des RP : je les crédite une seule fois, puis je confirme au serveur.
+        Tant que le serveur n'a pas reçu la confirmation il renvoie le montant à chaque synchronisation : le registre local évite le doublon."""
+        try:
+            rp = int(st.get("rp", 0) or 0)
+        except (TypeError, ValueError):
+            return
+        if rp <= 0:
+            return
+        neuf = False
+        try:
+            neuf = self.recompense_equipe("boite:" + str(cid), rp)
+        except Exception:
+            return
+        if neuf:
+            try:
+                self.locky_dire("🎁 Ta proposition a été validée : +%d RP !" % rp)
+                self.locky_overlay.js("LK.acro()")
+                self.son_recompense()
+            except Exception:
+                pass
+        self.api("/api/boite/recompense", {"cid": str(cid)}, ok=lambda r: None, err=lambda m: None, timeout=8)
 
     # ------------------------------------------------------------------ pages
     def page_avis(self):

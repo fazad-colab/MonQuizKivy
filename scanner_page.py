@@ -162,12 +162,12 @@ var SCN=(function(){
     var h='';
     if(S.msg)h+='<div class="atl-msg ko" style="display:block">'+esc(S.msg)+'</div>';
     if(S.vue==='accueil'){
-      h+='<div class="scn-hero"><div class="scn-ic">📷</div><b>Scanner un énoncé</b><p>Prends en photo un exercice (imprimé ou écrit proprement). Je lis le texte <b>sans internet</b>, tu le vérifies, puis je fais ce qui est demandé : étudier la fonction, dériver, résoudre…</p></div>';
+      h+='<div class="scn-hero"><div class="scn-ic">📷</div><b>Scanner un énoncé</b><p>Prends en photo un exercice (imprimé ou écrit proprement). Je lis le texte <b>sans internet</b>, tu le vérifies, puis je corrige l\'exercice entier, question par question : calculs, géométrie, statistiques, étude de fonction, dériver, résoudre…</p></div>';
       if(S.dispo.camera)h+='<div class="atl-big" onclick="SCN.camera()">📷 PRENDRE UNE PHOTO</div>';
       if(S.dispo.galerie)h+='<div class="atl-big sec" onclick="SCN.galerie()">🖼 CHOISIR DANS LA GALERIE</div>';
       if(!S.dispo.camera&&!S.dispo.galerie)h+='<div class="atl-vide">La photo n\'est disponible que sur le téléphone, dans l\'application installée. Tu peux quand même taper ou coller ton énoncé.</div>';
       if(S.dispo.camera&&!S.dispo.ocr)h+='<div class="atl-vide">La lecture automatique n\'est pas disponible dans cette version : tu pourras recadrer la photo puis recopier l\'énoncé.</div>';
-      h+='<div class="atl-sec">Pour une bonne lecture</div><ul class="scn-conseils"><li>Bonne lumière, sans ombre ni reflet.</li><li>Photographie <b>une question à la fois</b>, bien droite, de près.</li><li>Écriture <b>imprimée</b> ou très lisible (l\'écriture manuscrite est plus difficile).</li></ul>';
+      h+='<div class="atl-sec">Pour une bonne lecture</div><ul class="scn-conseils"><li>Bonne lumière, sans ombre ni reflet.</li><li>Tu peux photographier <b>un exercice entier</b> (plusieurs questions) : cadre-le bien droit, de près.</li><li>Écriture <b>imprimée</b> ou très lisible (l\'écriture manuscrite est plus difficile).</li></ul>';
       h+='<div class="atl-big sec" onclick="SCN.saisie()">⌨ TAPER OU COLLER UN ÉNONCÉ</div>';
     }else if(S.vue==='recadrage'){
       h+='<div class="scn-aide">Cadre <b>l\'énoncé</b> : glisse les coins ou les côtés, déplace le cadre.</div><canvas id="scnCv"></canvas>'+
@@ -178,16 +178,21 @@ var SCN=(function(){
     }else if(S.vue==='resultat'){
       var r=S.res||{texte:'',notes:[],fractions:[],douteux:[]};
       if(S.apercu)h+='<img class="scn-ap" src="'+S.apercu+'">';
-      h+='<div class="atl-sec">'+(S.dispo.ocr?'Texte lu (corrige-le si besoin)':'Recopie l\'énoncé')+'</div><textarea id="scnTxt" rows="5" spellcheck="false">'+esc(r.texte)+'</textarea>';
+      h+='<div class="atl-sec">'+(S.dispo.ocr?'Texte lu (corrige-le si besoin)':'Recopie l\'énoncé')+'</div><textarea id="scnTxt" rows="11" spellcheck="false">'+esc(r.texte)+'</textarea>';
       if(r.douteux.length)h+='<div class="atl-msg cq" style="display:block">⚠ Caractères douteux : <b>'+esc(r.douteux.join(' '))+'</b>. Vérifie ces endroits.</div>';
       if(r.fractions.length)h+='<div class="atl-msg cq" style="display:block">J\'ai lu une fraction : <b>'+esc(r.fractions.join(' ; '))+'</b>. <span class="atl-ins" onclick="SCN.fractions(false)">lire sans fraction</span></div>';
       else if(S.json&&!S.fract)h+='<div class="atl-msg cq" style="display:block">Lecture sans fraction. <span class="atl-ins" onclick="SCN.fractions(true)">détecter les fractions</span></div>';
       if(r.notes.length)h+='<div class="scn-notes">Corrections automatiques : '+r.notes.map(esc).join(' · ')+'</div>';
-      h+=apercuTaches(r.texte);
-      h+='<div class="atl-big" onclick="SCN.analyser()">▶ ANALYSER</div><div class="atl-tools"><div onclick="SCN.recadrer()">✂ Recadrer</div><div onclick="SCN.accueil()">📷 Nouvelle photo</div></div>';
+      h+=apercuQuestions(r.texte);
+      h+='<div class="atl-big" onclick="SCN.analyser()">▶ CORRIGER L\'ÉNONCÉ</div><div class="atl-tools"><div onclick="SCN.recadrer()">✂ Recadrer</div><div onclick="SCN.accueil()">📷 Nouvelle photo</div></div>';
     }
     $('scnCorps').innerHTML=h;
     if(S.vue==='recadrage')montrerCadre();
+  }
+  function apercuQuestions(t){
+    t=String(t||'');if(!t.trim())return '';
+    var n=(t.match(/(^|\n)\s*\d{1,2}\s*[.)]\s+\S/g)||[]).length,f=/f\s*\(\s*x\s*\)/.test(t)&&/(étud|variation|limite|dérivée|asymptote)/i.test(t);
+    return '<div class="scn-notes">'+(f?'J\'ai reconnu <b>une étude de fonction</b> : je l\'étudierai avec le tableau de variations et la courbe.':'J\'ai repéré <b>'+(n||1)+' question'+(n>1?'s':'')+'</b> : je les corrigerai une par une, en réutilisant les données de l\'énoncé (points, longueurs, tableau…).')+'</div>';
   }
   function apercuTaches(t){
     if(typeof ENO==='undefined'||!t)return '';var a=ENO.analyser(t);if(!a.taches.length)return '<div class="scn-notes">Je ne vois pas encore ce qu\'il faut faire : ajoute le verbe (« Étudier la fonction… », « Résoudre… »).</div>';
@@ -231,6 +236,7 @@ var SCN=(function(){
     retour:function(){if(S.vue==='accueil')SCN.fermer();else if(S.vue==='resultat'&&S.src){S.vue='recadrage';rendre();}else{S.vue='accueil';S.msg='';rendre();}},
     camera:function(){S.msg='';try{LK.ev({a:'scn',k:'camera'});}catch(e){}},galerie:function(){S.msg='';try{LK.ev({a:'scn',k:'galerie'});}catch(e){}},
     saisie:function(){try{LK.ev({a:'scn',k:'saisie'});}catch(e){}},
+    saisieLibre:function(){S.res={texte:'',notes:[],fractions:[],douteux:[]};S.json=null;S.src=null;S.apercu='';S.msg='';S.vue='resultat';rendre();},
     morceau:function(i,n,s){if(i===0)S.tampon=[];S.tampon[i]=s;if(i===n-1){var url=S.tampon.join('');S.tampon=[];image(url);}},
     image:image,annule:function(){S.vue=S.src?'recadrage':'accueil';rendre();},erreur:function(m){S.msg=m;S.vue='accueil';rendre();},
     tourner:function(){var s=S.src,c=creerCanvas(s.height,s.width),x=c.getContext('2d');x.translate(c.width,0);x.rotate(Math.PI/2);x.drawImage(s,0,0);S.src=c;S.rect={x:S.rect.y>=0?(s.height-S.rect.y-S.rect.h):0,y:S.rect.x,w:S.rect.h,h:S.rect.w};S.rect=borner(S.rect,c.width,c.height);rendre();},

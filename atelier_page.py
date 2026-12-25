@@ -1051,7 +1051,9 @@ var ATL=(function(){
   function soumSync(liste){
     var chg=false;
     liste.forEach(function(it){
-      var d=parCid(it.cid);if(!d)return;var so=d.soum,av=so.statut;
+      var d=parCid(it.cid);
+      if(!d){if(it.a_reclamer){try{LK.ev({a:'atl',k:'reclamer',id:it.id});}catch(e){}}return;}   /* solution envoyée depuis un autre appareil / données effacées : la récompense est quand même due */
+      var so=d.soum,av=so.statut;
       so.sid=it.id;so.votes=it.votes||0;so.note=it.note||'';
       if(it.statut!==av&&!(av==='attente'&&it.statut==='soumis')){
         so.statut=it.statut;chg=true;
@@ -1063,7 +1065,7 @@ var ATL=(function(){
     });
     if(chg){sauver();envoyerGain();if(vue==='defi'||vue==='hub')rendre();}
   }
-  function reclamRes(id,rp){if(rp>0)toast('🎉 +'+rp+' RP pour ta solution validée !');}
+  function reclamRes(id,rp){if(rp>0){toast('🎉 +'+rp+' RP pour ta solution validée !');try{LK.ev({a:'son',k:'recompense'});}catch(e){}}}
   function versMur(){mur.niveau=mur.niveau||D.niveau;mur.l=null;mur.m='';mur.ouvert=null;mur.charge=true;vue='mur';msg('','');D.suivi.mur=1;var bm=verifBadges();if(bm.length){toast(bm.join('<br>'));envoyerGain();}sauver();rendre();
     try{LK.ev({a:'atl',k:'mur',niveau:mur.niveau});}catch(e){}}
   function vueMur(){

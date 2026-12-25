@@ -506,6 +506,7 @@ import graphes_page as _gr
 import etude_page as _et
 import scanner_page as _sc
 import primaire_page as _pr
+import saisie_page as _sa
 import rappels_page as _rap          # (alias distinct : _rp est déjà la page des Rangs)
 
 
@@ -574,7 +575,7 @@ def page_complete():
     """Document HTML complet (chargé une seule fois dans la WebView de Locky)."""
     _uri, _fond = _core.locky_data_uri()
     return ('<!doctype html><html lang="fr"><head><meta charset="utf-8">'
-            '<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">'
-            '<style>' + CSS + _pp.CSS + _rp.CSS + _pgp.CSS + _l3.CSS + _at.CSS + _gr.CSS + _et.CSS + _sc.CSS + _pr.CSS + _rap.CSS + '</style></head><body class="m-avatar">' + HTML + _pp.HTML + _rp.HTML + _pgp.HTML + _l3.HTML + _at.HTML + _gr.HTML + _et.HTML + _sc.HTML + _pr.HTML + _rap.HTML +
+            '<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,interactive-widget=resizes-content">'
+            '<style>' + CSS + _sa.CSS + _pp.CSS + _rp.CSS + _pgp.CSS + _l3.CSS + _at.CSS + _gr.CSS + _et.CSS + _sc.CSS + _pr.CSS + _rap.CSS + '</style></head><body class="m-avatar">' + HTML + _pp.HTML + _rp.HTML + _pgp.HTML + _l3.HTML + _at.HTML + _gr.HTML + _et.HTML + _sc.HTML + _pr.HTML + _rap.HTML +
             '<script>var LKIMG=' + json.dumps(_uri) + ';var LKFOND=' + ('1' if _fond else '0') + ';</script>'
-            '<script>' + JS + _pp.JS + _rp.JS + _pgp.JS + _l3.JS + _at.JS + _gr.JS + _et.JS + _sc.JS + _pr.JS + _rap.JS + '</script><script>' + IMG_JS + '</script></body></html>')
+            '<script>' + JS + _sa.JS + _pp.JS + _rp.JS + _pgp.JS + _l3.JS + _at.JS + _gr.JS + _et.JS + _sc.JS + _pr.JS + _rap.JS + '</script><script>' + IMG_JS + '</script></body></html>')

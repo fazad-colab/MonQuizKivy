@@ -159,7 +159,8 @@ class FonctionsAtelier:
             cap = {"d": auj, "rp": 0}
         if plafonner:
             rp = max(0, min(rp, CAP_RP_JOUR - int(cap.get("rp", 0))))
-        cap["rp"] = int(cap.get("rp", 0)) + rp
+        if plafonner:                                          # une récompense décidée par l'équipe ne mange pas le plafond du jour
+            cap["rp"] = int(cap.get("rp", 0)) + rp
         r["cap"] = cap
         try:
             _ecrire(self._atl_chemin("suivi_resume.json"), json.dumps(r, ensure_ascii=False))
@@ -447,19 +448,78 @@ class FonctionsAtelier:
         if isinstance(liste, list):
             self._atl_js("ATL.soumSync(%s)" % json.dumps(liste))
 
+    # ---- récompenses de l'équipe (solution vérifiée / retenue, proposition validée) : registre local anti-doublon
+    def _recomp_registre(self):
+        r = self._atl_lire("recompenses_recues.json", {})
+        return r if isinstance(r, dict) else {}
+
+    def _recomp_noter(self, cle):
+        r = self._recomp_registre()
+        r[str(cle)] = int(time.time())
+        if len(r) > 400:                                         # on garde les 400 plus récentes
+            for k, _ in sorted(r.items(), key=lambda kv: kv[1])[:len(r) - 400]:
+                r.pop(k, None)
+        try:
+            _ecrire(self._atl_chemin("recompenses_recues.json"), json.dumps(r))
+        except Exception:
+            pass
+
+    def _recomp_oublier(self, cle):
+        r = self._recomp_registre()
+        if r.pop(str(cle), None) is not None:
+            try:
+                _ecrire(self._atl_chemin("recompenses_recues.json"), json.dumps(r))
+            except Exception:
+                pass
+
+    def recompense_equipe(self, cle, rp):
+        """Crédite UNE fois une récompense décidée par l'équipe (hors plafond du jour). Retourne True si elle vient d'être créditée,
+        False si elle l'avait déjà été (le registre est écrit AVANT le crédit : au pire une récompense est ratée, jamais doublée —
+        et le serveur ne la marque « prise » qu'après confirmation, donc une réponse perdue ne la fait pas disparaître)."""
+        rp = max(0, min(200, int(rp or 0)))
+        if not rp or str(cle) in self._recomp_registre():
+            return False
+        self._recomp_noter(cle)
+        try:
+            self._atelier_recompense({"rp": rp, "xp": rp // 2}, plafonner=False)
+        except Exception:
+            self._recomp_oublier(cle)                      # le crédit a échoué : on ne marque pas la récompense comme reçue, elle sera retentée
+            return False
+        try:
+            self.succes_incr("recompenses_equipe")
+        except Exception:
+            pass
+        return True
+
     def _soum_reclamer(self, e):
+        """Réclamation en DEUX TEMPS (serveur v2) : 1) « combien m'est dû ? » 2) je crédite, puis je CONFIRME.
+        Tant que la confirmation n'est pas arrivée, le serveur redonnera le même montant : le registre local évite de le créditer deux fois."""
         try:
             sid = int(e.get("id"))
         except (TypeError, ValueError):
             return
+        if getattr(self, "_soum_en_cours", None) is None:
+            self._soum_en_cours = set()
+        if sid in self._soum_en_cours:
+            return
+        self._soum_en_cours.add(sid)
 
-        def ok_(res):
-            rp = int(res.get("rp", 0) or 0)
-            if rp > 0:
-                self._atelier_recompense({"rp": rp, "xp": rp // 2}, plafonner=False)      # récompense validée par l'équipe : hors plafond du jour
-            self._atl_js("ATL.reclamRes(%d,%d)" % (sid, rp))
+        def fin(*_a):
+            self._soum_en_cours.discard(sid)
 
-        self.api("/api/defis/reclamer", {"id": sid}, ok=ok_, err=lambda m: None, timeout=8)
+        def confirme(cle):
+            self.api("/api/defis/reclamer", {"id": sid, "v": 2, "confirme": cle}, ok=fin, err=fin, timeout=8)
+
+        def du(res):
+            cle, rp = str(res.get("cle") or ""), int(res.get("rp", 0) or 0)
+            if not cle or rp <= 0:
+                fin()
+                return
+            neuf = self.recompense_equipe("soumission:" + cle, rp)
+            self._atl_js("ATL.reclamRes(%d,%d)" % (sid, rp if neuf else 0))
+            confirme(cle)                                          # même si le crédit date d'avant : on (re)confirme pour que le serveur arrête de la proposer
+
+        self.api("/api/defis/reclamer", {"id": sid, "v": 2}, ok=du, err=fin, timeout=8)
 
     def _mur_charger(self, e):
         niveau = str(e.get("niveau") or "")

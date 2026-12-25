@@ -104,14 +104,20 @@ class FonctionsRangs:
         r, avant = liste[vers], liste[de]
         _, rp_in, seuil, _ = self.determiner_rang_et_details()
         mini = ctx == "entrainement"                       # bandeau compact : l'entraînement n'est pas coupé
+        try:
+            if not self.reglage("animations_rang"):
+                mini = True                                # réglage « Animations de promotion » désactivé : simple bandeau
+        except Exception:
+            pass
         info = {"nom": r["n"], "tier": r["t"], "niv": r["v"], "col": r["col"], "b": r["b"], "idx": vers, "total": len(liste),
                 "nb": vers - de, "division": r["t"] != avant["t"], "rp_in": rp_in, "seuil": seuil,
-                "total_rp": int(self.points_de_rang), "titre": r["ti"], "mini": mini}
+                "total_rp": int(self.points_de_rang), "titre": r["ti"], "mini": mini, "k": self._rang_k(r["t"])}
         self._promo_actif = time.time()
         self._promo_retour = "pg" if ov.mode == "pg" else None
         self.locky_signal("promotion", rang=r["n"])
         if ov.pret:
             ov.regler_mode("rangm" if mini else "rang")
+            info["impact"] = self._rang_son(r["t"], mini)     # fanfare du palier ; l'animation se cale sur son « impact »
             ov.js("R.promo(%s)" % json.dumps(info, ensure_ascii=False))
         else:
             self._promo_actif = None                     # WebView pas prête : pas d'animation (pas de fenêtre Kivy de secours)
@@ -138,12 +144,25 @@ class FonctionsRangs:
         avant = liste[i - 1] if i > 0 else r
         info = {"nom": r["n"], "tier": r["t"], "niv": r["v"], "col": r["col"], "b": r["b"], "idx": i, "total": len(liste),
                 "nb": 1, "division": i == 0 or r["t"] != avant["t"], "rp_in": r["s"], "seuil": r["s"], "cumul": r["c"],
-                "total_rp": int(self.points_de_rang), "titre": r["ti"], "mini": False, "replay": True}
+                "total_rp": int(self.points_de_rang), "titre": r["ti"], "mini": False, "replay": True, "k": self._rang_k(r["t"])}
         ov = self.locky_overlay
         self._promo_actif = time.time()
         self._promo_retour = "evo" if ov.mode == "evo" else None
         ov.regler_mode("rang")
+        info["impact"] = self._rang_son(r["t"], False)
         ov.js("R.promo(%s)" % json.dumps(info, ensure_ascii=False))
+
+    @staticmethod
+    def _rang_k(tier):
+        """Index du palier (0 Bronze … 10 Leadership) : sert à choisir la scène et la fanfare."""
+        return rc.TIERS.index(tier) if tier in rc.TIERS else 0
+
+    def _rang_son(self, tier, mini):
+        """Joue la fanfare du palier ; retourne l'instant (s) où le badge apparaît."""
+        try:
+            return float(self.son_rang(tier, mini).get("impact", 0.0))
+        except Exception:
+            return 0.0
 
     # ------------------------------------------------------------------ Évolution
     def afficher_sous_menu_evolution(self, instance=None):

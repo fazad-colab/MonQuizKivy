@@ -15,6 +15,10 @@ from parametres_ui import FonctionsParametres
 from reglages_ui import FonctionsReglages
 from raccourci_ui import FonctionsRaccourci
 from rangs_ui import FonctionsRangs
+from audio_ctx_ui import FonctionsAudioContexte
+from bepc_ui import FonctionsBepc
+from salle_ui import FonctionsSalle
+from bugs_ui import FonctionsBugs
 from pages_ui import FonctionsPages
 from multi_pages import FonctionsMultiPages
 from succes_ui import FonctionsSucces
@@ -77,7 +81,7 @@ FICHES_LATEX = {
 
 
 # ___CLASS PRINCIPAL ___
-class FixedDynamicQuizApp(FonctionsMultiPages, FonctionsClasses, FonctionsRecuperation, FonctionsCacheLigne, FonctionsDuels, FonctionsSucces, FonctionsBoite, FonctionsCours, FonctionsProgramme, FonctionsScanner, FonctionsEtude, FonctionsGraphes, FonctionsRappels, FonctionsPrimaire, FonctionsAtelier, FonctionsLabo3D, FonctionsComptePages, FonctionsPages, FonctionsRangs, FonctionsReglages, FonctionsRaccourci, FonctionsParametres, FonctionsLocky, FonctionsComptes, FonctionsEnLigne, App):
+class FixedDynamicQuizApp(FonctionsSalle, FonctionsBepc, FonctionsBugs, FonctionsAudioContexte, FonctionsMultiPages, FonctionsClasses, FonctionsRecuperation, FonctionsCacheLigne, FonctionsDuels, FonctionsSucces, FonctionsBoite, FonctionsCours, FonctionsProgramme, FonctionsScanner, FonctionsEtude, FonctionsGraphes, FonctionsRappels, FonctionsPrimaire, FonctionsAtelier, FonctionsLabo3D, FonctionsComptePages, FonctionsPages, FonctionsRangs, FonctionsReglages, FonctionsRaccourci, FonctionsParametres, FonctionsLocky, FonctionsComptes, FonctionsEnLigne, App):
     def build(self):
 
         if Window:
@@ -125,6 +129,7 @@ class FixedDynamicQuizApp(FonctionsMultiPages, FonctionsClasses, FonctionsRecupe
         self.profil_a_envoyer = False
         self.succes_init()
         self.boite_init()
+        self.bugs_init()                    # signalement automatique des bugs (+ infos de l'appareil) vers le serveur
         self.fiches_latex = FICHES_LATEX
         self._chapitre_force_next = None
         self.chapitre_force = None
@@ -457,10 +462,8 @@ class FixedDynamicQuizApp(FonctionsMultiPages, FonctionsClasses, FonctionsRecupe
             self.playlist_question = []
             return
 
-        self.playlist_question = sorted([
-            os.path.join(dossier_q, f) for f in os.listdir(dossier_q)
-            if f.endswith('.ogg') and os.path.isfile(os.path.join(dossier_q, f))
-        ])
+        self._musique_ctx = None
+        self.playlist_question = self.pistes_question()      # niveau (collège / lycée / université) d'abord, puis les pistes générales
         self.index_playlist_q = 0
         if self.playlist_question:
             self.jouer_prochaine_musique_question()
@@ -560,6 +563,7 @@ class FixedDynamicQuizApp(FonctionsMultiPages, FonctionsClasses, FonctionsRecupe
 
     def _construire_zone_quiz(self, q, titre, cb_choix, avec_explication=False, boutons=None):
         """Page KaTeX (énoncé + propositions cliquables) + barre de boutons (par défaut Quitter / Fiches Cours)."""
+        self.bug_verifier_question(q)       # question défectueuse (réponse absente, doublons…) : signalée automatiquement
         L = self.interaction_layout
         L.clear_widgets()
         zone = BoxLayout(orientation='vertical', size_hint=(1, 1), spacing=dp(6))
