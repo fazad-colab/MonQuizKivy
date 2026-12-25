@@ -1,0 +1,68 @@
+{
+ "bronze": {
+  "duree": 4.6,
+  "impact": 0.0,
+  "palier": "Bronze",
+  "k": 0
+ },
+ "argent": {
+  "duree": 5.38,
+  "impact": 0.0,
+  "palier": "Argent",
+  "k": 1
+ },
+ "or": {
+  "duree": 6.16,
+  "impact": 0.0,
+  "palier": "Or",
+  "k": 2
+ },
+ "platine": {
+  "duree": 6.94,
+  "impact": 0.0,
+  "palier": "Platine",
+  "k": 3
+ },
+ "diamant": {
+  "duree": 7.72,
+  "impact": 0.9,
+  "palier": "Diamant",
+  "k": 4
+ },
+ "heroique": {
+  "duree": 8.5,
+  "impact": 1.02,
+  "palier": "Héroïque",
+  "k": 5
+ },
+ "maitre": {
+  "duree": 9.28,
+  "impact": 1.14,
+  "palier": "Maître",
+  "k": 6
+ },
+ "grand_maitre": {
+  "duree": 10.06,
+  "impact": 1.26,
+  "palier": "Grand Maître",
+  "k": 7
+ },
+ "master": {
+  "duree": 10.84,
+  "impact": 1.38,
+  "palier": "Master",
+  "k": 8
+ },
+ "grand_master": {
+  "duree": 11.62,
+  "impact": 1.5,
+  "palier": "Grand Master",
+  "k": 9
+ },
+ "leadership": {
+  "duree": 12.4,
+  "impact": 1.62,
+  "palier": "Leadership",
+  "k": 10
+ }
+}

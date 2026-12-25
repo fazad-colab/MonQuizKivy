@@ -1,0 +1,1 @@
+package androidx.work; public class WorkRequest { public Data data; public long delai=-1; public String classe; }
