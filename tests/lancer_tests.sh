@@ -17,3 +17,11 @@ R=../java/org/fazad/rappels
 rm -rf _build/java && mkdir -p _build/java
 java -m jdk.compiler/com.sun.tools.javac.Main -encoding UTF-8 -d _build/java $(find java/stubs -name "*.java") $R/Notifier.java $R/Politique.java $R/Rappels.java $R/RappelWorker.java $R/VeilleWorker.java $R/VerifWorker.java java/test/org/fazad/rappels/TestRappels.java
 java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -cp _build/java org.fazad.rappels.TestRappels | tail -2
+echo "--- 6. récompenses (boîte + défis) et bugs automatiques : serveur seul, puis application <-> vrai serveur"
+python3 test_bepc.py 2>&1 | tail -3
+python3 test_serveur_bugs_recompenses.py 2>&1 | grep -v SMTP | tail -1
+python3 test_client_bugs_recompenses.py 2>&1 | grep -v SMTP | tail -1
+echo "--- 7. correction d'exercices entiers (82 questions des sujets) ; scanner ; salle des rangs et profil (pages réelles + navigateur)"
+python3 test_exercices.py 2>&1 | head -3
+python3 test_pages_scanner.py 2>&1 | tail -1
+python3 test_salle_profil.py 2>&1 | tail -1
