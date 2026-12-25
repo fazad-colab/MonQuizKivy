@@ -11,10 +11,12 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  verifier:
-    name: Vérifier le code (rapide)
+  dezipper:
+    name: Dézipper dans le dépôt
     runs-on: ubuntu-22.04
-    timeout-minutes: 15
+    timeout-minutes: 10
+    permissions:
+      contents: write
     steps:
     - uses: actions/checkout@v4
 
@@ -44,10 +46,28 @@ jobs:
           ITEMS=$(find "$TMP" -mindepth 1 -maxdepth 1)
           if [ -d "$ITEMS" ]; then SRC="$ITEMS"; fi
         fi
-        rm -rf "$SRC/.git" "$SRC/.buildozer" "$SRC/bin"
+        # GitHub interdit au robot de modifier .github/ : on l'ignore
+        rm -rf "$SRC/.git" "$SRC/.github" "$SRC/.buildozer" "$SRC/bin"
+        rm -- "${ZIPS[0]}"
         cp -a "$SRC"/. .
         echo "Zip ${ZIPS[0]} dézippé"
         grep -E '^version' buildozer.spec || true
+        git config user.name "github-actions[bot]"
+        git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+        git add -A
+        git commit -m "Dézippage automatique de ${ZIPS[0]}"
+        git push
+
+  verifier:
+    needs: dezipper
+    name: Vérifier le code (rapide)
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ github.ref }}   # version la plus récente, après le dézippage
+
 
     - uses: actions/setup-python@v5
       with:
@@ -80,37 +100,9 @@ jobs:
 
     steps:
     - uses: actions/checkout@v4
+      with:
+        ref: ${{ github.ref }}   # version la plus récente, après le dézippage
 
-    # Si un fichier .zip est à la racine du dépôt, on le dézippe avant tout le reste
-    - name: Dézipper le projet
-      run: |
-        set -e
-        shopt -s nullglob nocaseglob
-        ZIPS=(*.zip)
-        if [ ${#ZIPS[@]} -eq 0 ]; then
-          echo "Aucun zip : on compile les fichiers du dépôt"
-          exit 0
-        fi
-        if [ ${#ZIPS[@]} -gt 1 ]; then
-          echo "::error::Plusieurs zip à la racine (${ZIPS[*]}). Gardez seulement le plus récent."
-          exit 1
-        fi
-        TMP=$(mktemp -d)
-        unzip -q "${ZIPS[0]}" -d "$TMP"
-        rm -rf "$TMP/__MACOSX"
-        # le projet peut être à la racine du zip ou dans un sous-dossier
-        SPEC=$(find "$TMP" -name buildozer.spec -printf '%d %p\n' | sort -n | head -n 1 | cut -d' ' -f2-)
-        if [ -n "$SPEC" ]; then
-          SRC=$(dirname "$SPEC")
-        else
-          SRC="$TMP"
-          ITEMS=$(find "$TMP" -mindepth 1 -maxdepth 1)
-          if [ -d "$ITEMS" ]; then SRC="$ITEMS"; fi
-        fi
-        rm -rf "$SRC/.git" "$SRC/.buildozer" "$SRC/bin"
-        cp -a "$SRC"/. .
-        echo "Zip ${ZIPS[0]} dézippé"
-        grep -E '^version' buildozer.spec || true
 
     - uses: actions/setup-java@v5
       with:
