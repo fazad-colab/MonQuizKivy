@@ -1,0 +1,621 @@
+Locky: surcouche créée
+Raccourci: setDataDirectorySuffix: JVM exception occurred: java.lang.IllegalStateException: Can't set data directory suffix: WebView already initialized
+java.lang.IllegalStateException: Can't set data directory suffix: WebView already initialized
+	android.webkit.WebViewFactory.setDataDirectorySuffix(WebViewFactory.java:243)
+	android.webkit.WebView.setDataDirectorySuffix(WebView.java:2078)
+	org.jnius.NativeInvocationHandler.invoke0(Native Method)
+	org.jnius.NativeInvocationHandler.invoke(SourceFile:30)
+	java.lang.reflect.Proxy.invoke(Proxy.java:1009)
+	$Proxy2.run(Unknown Source)
+	android.os.Handler.handleCallback(Handler.java:995)
+	android.os.Handler.dispatchMessage(Handler.java:103)
+	android.os.Looper.loopOnce(Looper.java:273)
+	android.os.Looper.loop(Looper.java:363)
+	android.app.ActivityThread.main(ActivityThread.java:10060)
+	java.lang.reflect.Method.invoke(Native Method)
+	com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:632)
+	com.android.internal.os.ZygoteInit.main(ZygoteInit.java:975)
+Raccourci: icône créée
+Locky: surcouche créée
+Raccourci: setDataDirectorySuffix: JVM exception occurred: java.lang.IllegalStateException: Can't set data directory suffix: WebView already initialized
+java.lang.IllegalStateException: Can't set data directory suffix: WebView already initialized
+	android.webkit.WebViewFactory.setDataDirectorySuffix(WebViewFactory.java:243)
+	android.webkit.WebView.setDataDirectorySuffix(WebView.java:2078)
+	org.jnius.NativeInvocationHandler.invoke0(Native Method)
+	org.jnius.NativeInvocationHandler.invoke(SourceFile:30)
+	java.lang.reflect.Proxy.invoke(Proxy.java:1009)
+	$Proxy2.run(Unknown Source)
+	android.os.Handler.handleCallback(Handler.java:995)
+	android.os.Handler.dispatchMessage(Handler.java:103)
+	android.os.Looper.loopOnce(Looper.java:273)
+	android.os.Looper.loop(Looper.java:363)
+	android.app.ActivityThread.main(ActivityThread.java:10060)
+	java.lang.reflect.Method.invoke(Native Method)
+	com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:632)
+	com.android.internal.os.ZygoteInit.main(ZygoteInit.java:975)
+Raccourci: icône créée
+Locky: surcouche créée
+Raccourci: setDataDirectorySuffix: JVM exception occurred: java.lang.IllegalStateException: Can't set data directory suffix: WebView already initialized
+java.lang.IllegalStateException: Can't set data directory suffix: WebView already initialized
+	android.webkit.WebViewFactory.setDataDirectorySuffix(WebViewFactory.java:243)
+	android.webkit.WebView.setDataDirectorySuffix(WebView.java:2078)
+	org.jnius.NativeInvocationHandler.invoke0(Native Method)
+	org.jnius.NativeInvocationHandler.invoke(SourceFile:30)
+	java.lang.reflect.Proxy.invoke(Proxy.java:1009)
+	$Proxy2.run(Unknown Source)
+	android.os.Handler.handleCallback(Handler.java:995)
+	android.os.Handler.dispatchMessage(Handler.java:103)
+	android.os.Looper.loopOnce(Looper.java:273)
+	android.os.Looper.loop(Looper.java:363)
+	android.app.ActivityThread.main(ActivityThread.java:10060)
+	java.lang.reflect.Method.invoke(Native Method)
+	com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:632)
+	com.android.internal.os.ZygoteInit.main(ZygoteInit.java:975)
+Raccourci: icône créée
+setDataDirectorySuffix: JVM exception occurred: java.lang.IllegalStateException: Can't set data directory suffix: WebView already initialized
+java.lang.IllegalStateException: Can't set data directory suffix: WebView already initialized
+	android.webkit.WebViewFactory.setDataDirectorySuffix(WebViewFactory.java:243)
+	android.webkit.WebView.setDataDirectorySuffix(WebView.java:2078)
+	org.jnius.NativeInvocationHandler.invoke0(Native Method)
+	org.jnius.NativeInvocationHandler.invoke(SourceFile:30)
+	java.lang.reflect.Proxy.invoke(Proxy.java:1009)
+	$Proxy2.run(Unknown Source)
+	android.os.Handler.handleCallback(Handler.java:995)
+	android.os.Handler.dispatchMessage(Handler.java:103)
+	android.os.Looper.loopOnce(Looper.java:273)
+	android.os.Looper.loop(Looper.java:363)
+	android.app.ActivityThread.main(ActivityThread.java:10060)
+	java.lang.reflect.Method.invoke(Native Method)
+	com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:632)
+	com.android.internal.os.ZygoteInit.main(ZygoteInit.java:975)
+vue ajoutée via addContentView
+WebView native créée
+layout appliqué : x=8 haut=148 702x1072
+état: parent=android.widget.FrameLayout vis=0 affichée=True taille=702x1072 pos=8,148 alpha=1.0 fenêtre_kivy=720x1531 calcul=(8, 148, 702, 1072, True)
+état: parent=android.widget.FrameLayout vis=0 affichée=True taille=702x1275 pos=8,148 alpha=1.0 fenêtre_kivy=720x1531 calcul=(8, 148, 702, 1275, True)
+Locky: surcouche créée
+Raccourci: setDataDirectorySuffix: JVM exception occurred: java.lang.IllegalStateException: Can't set data directory suffix: WebView already initialized
+java.lang.IllegalStateException: Can't set data directory suffix: WebView already initialized
+	android.webkit.WebViewFactory.setDataDirectorySuffix(WebViewFactory.java:243)
+	android.webkit.WebView.setDataDirectorySuffix(WebView.java:2078)
+	org.jnius.NativeInvocationHandler.invoke0(Native Method)
+	org.jnius.NativeInvocationHandler.invoke(SourceFile:30)
+	java.lang.reflect.Proxy.invoke(Proxy.java:1009)
+	$Proxy2.run(Unknown Source)
+	android.os.Handler.handleCallback(Handler.java:995)
+	android.os.Handler.dispatchMessage(Handler.java:103)
+	android.os.Looper.loopOnce(Looper.java:273)
+	android.os.Looper.loop(Looper.java:363)
+	android.app.ActivityThread.main(ActivityThread.java:10060)
+	java.lang.reflect.Method.invoke(Native Method)
+	com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:632)
+	com.android.internal.os.ZygoteInit.main(ZygoteInit.java:975)
+Raccourci: icône créée
+Locky: surcouche créée
+Raccourci: setDataDirectorySuffix: JVM exception occurred: java.lang.IllegalStateException: Can't set data directory suffix: WebView already initialized
+java.lang.IllegalStateException: Can't set data directory suffix: WebView already initialized
+	android.webkit.WebViewFactory.setDataDirectorySuffix(WebViewFactory.java:243)
+	android.webkit.WebView.setDataDirectorySuffix(WebView.java:2078)
+	org.jnius.NativeInvocationHandler.invoke0(Native Method)
+	org.jnius.NativeInvocationHandler.invoke(SourceFile:30)
+	java.lang.reflect.Proxy.invoke(Proxy.java:1009)
+	$Proxy2.run(Unknown Source)
+	android.os.Handler.handleCallback(Handler.java:995)
+	android.os.Handler.dispatchMessage(Handler.java:103)
+	android.os.Looper.loopOnce(Looper.java:273)
+	android.os.Looper.loop(Looper.java:363)
+	android.app.ActivityThread.main(ActivityThread.java:10060)
+	java.lang.reflect.Method.invoke(Native Method)
+	com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:632)
+	com.android.internal.os.ZygoteInit.main(ZygoteInit.java:975)
+Raccourci: icône créée
+Locky: surcouche créée
+Raccourci: setDataDirectorySuffix: JVM exception occurred: java.lang.IllegalStateException: Can't set data directory suffix: WebView already initialized
+java.lang.IllegalStateException: Can't set data directory suffix: WebView already initialized
+	android.webkit.WebViewFactory.setDataDirectorySuffix(WebViewFactory.java:243)
+	android.webkit.WebView.setDataDirectorySuffix(WebView.java:2078)
+	org.jnius.NativeInvocationHandler.invoke0(Native Method)
+	org.jnius.NativeInvocationHandler.invoke(SourceFile:30)
+	java.lang.reflect.Proxy.invoke(Proxy.java:1009)
+	$Proxy2.run(Unknown Source)
+	android.os.Handler.handleCallback(Handler.java:995)
+	android.os.Handler.dispatchMessage(Handler.java:103)
+	android.os.Looper.loopOnce(Looper.java:273)
+	android.os.Looper.loop(Looper.java:363)
+	android.app.ActivityThread.main(ActivityThread.java:10060)
+	java.lang.reflect.Method.invoke(Native Method)
+	com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:632)
+	com.android.internal.os.ZygoteInit.main(ZygoteInit.java:975)
+Raccourci: icône créée
+setDataDirectorySuffix: JVM exception occurred: java.lang.IllegalStateException: Can't set data directory suffix: WebView already initialized
+java.lang.IllegalStateException: Can't set data directory suffix: WebView already initialized
+	android.webkit.WebViewFactory.setDataDirectorySuffix(WebViewFactory.java:243)
+	android.webkit.WebView.setDataDirectorySuffix(WebView.java:2078)
+	org.jnius.NativeInvocationHandler.invoke0(Native Method)
+	org.jnius.NativeInvocationHandler.invoke(SourceFile:30)
+	java.lang.reflect.Proxy.invoke(Proxy.java:1009)
+	$Proxy2.run(Unknown Source)
+	android.os.Handler.handleCallback(Handler.java:995)
+	android.os.Handler.dispatchMessage(Handler.java:103)
+	android.os.Looper.loopOnce(Looper.java:273)
+	android.os.Looper.loop(Looper.java:363)
+	android.app.ActivityThread.main(ActivityThread.java:10060)
+	java.lang.reflect.Method.invoke(Native Method)
+	com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:632)
+	com.android.internal.os.ZygoteInit.main(ZygoteInit.java:975)
+vue ajoutée via addContentView
+WebView native créée
+layout appliqué : x=8 haut=148 702x1275
+état: parent=android.widget.FrameLayout vis=0 affichée=True taille=702x1275 pos=8,148 alpha=1.0 fenêtre_kivy=720x1531 calcul=(8, 148, 702, 1275, True)
+Locky: surcouche créée
+Raccourci: setDataDirectorySuffix: JVM exception occurred: java.lang.IllegalStateException: Can't set data directory suffix: WebView already initialized
+java.lang.IllegalStateException: Can't set data directory suffix: WebView already initialized
+	android.webkit.WebViewFactory.setDataDirectorySuffix(WebViewFactory.java:243)
+	android.webkit.WebView.setDataDirectorySuffix(WebView.java:2078)
+	org.jnius.NativeInvocationHandler.invoke0(Native Method)
+	org.jnius.NativeInvocationHandler.invoke(SourceFile:30)
+	java.lang.reflect.Proxy.invoke(Proxy.java:1009)
+	$Proxy2.run(Unknown Source)
+	android.os.Handler.handleCallback(Handler.java:995)
+	android.os.Handler.dispatchMessage(Handler.java:103)
+	android.os.Looper.loopOnce(Looper.java:273)
+	android.os.Looper.loop(Looper.java:363)
+	android.app.ActivityThread.main(ActivityThread.java:10060)
+	java.lang.reflect.Method.invoke(Native Method)
+	com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:632)
+	com.android.internal.os.ZygoteInit.main(ZygoteInit.java:975)
+Raccourci: icône créée
+Locky: surcouche créée
+Raccourci: setDataDirectorySuffix: JVM exception occurred: java.lang.IllegalStateException: Can't set data directory suffix: WebView already initialized
+java.lang.IllegalStateException: Can't set data directory suffix: WebView already initialized
+	android.webkit.WebViewFactory.setDataDirectorySuffix(WebViewFactory.java:243)
+	android.webkit.WebView.setDataDirectorySuffix(WebView.java:2078)
+	org.jnius.NativeInvocationHandler.invoke0(Native Method)
+	org.jnius.NativeInvocationHandler.invoke(SourceFile:30)
+	java.lang.reflect.Proxy.invoke(Proxy.java:1009)
+	$Proxy2.run(Unknown Source)
+	android.os.Handler.handleCallback(Handler.java:995)
+	android.os.Handler.dispatchMessage(Handler.java:103)
+	android.os.Looper.loopOnce(Looper.java:273)
+	android.os.Looper.loop(Looper.java:363)
+	android.app.ActivityThread.main(ActivityThread.java:10060)
+	java.lang.reflect.Method.invoke(Native Method)
+	com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:632)
+	com.android.internal.os.ZygoteInit.main(ZygoteInit.java:975)
+Raccourci: icône créée
+Locky: surcouche créée
+Raccourci: setDataDirectorySuffix: JVM exception occurred: java.lang.IllegalStateException: Can't set data directory suffix: WebView already initialized
+java.lang.IllegalStateException: Can't set data directory suffix: WebView already initialized
+	android.webkit.WebViewFactory.setDataDirectorySuffix(WebViewFactory.java:243)
+	android.webkit.WebView.setDataDirectorySuffix(WebView.java:2078)
+	org.jnius.NativeInvocationHandler.invoke0(Native Method)
+	org.jnius.NativeInvocationHandler.invoke(SourceFile:30)
+	java.lang.reflect.Proxy.invoke(Proxy.java:1009)
+	$Proxy2.run(Unknown Source)
+	android.os.Handler.handleCallback(Handler.java:995)
+	android.os.Handler.dispatchMessage(Handler.java:103)
+	android.os.Looper.loopOnce(Looper.java:273)
+	android.os.Looper.loop(Looper.java:363)
+	android.app.ActivityThread.main(ActivityThread.java:10060)
+	java.lang.reflect.Method.invoke(Native Method)
+	com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:632)
+	com.android.internal.os.ZygoteInit.main(ZygoteInit.java:975)
+Raccourci: icône créée
+Locky: surcouche créée
+Raccourci: setDataDirectorySuffix: JVM exception occurred: java.lang.IllegalStateException: Can't set data directory suffix: WebView already initialized
+java.lang.IllegalStateException: Can't set data directory suffix: WebView already initialized
+	android.webkit.WebViewFactory.setDataDirectorySuffix(WebViewFactory.java:243)
+	android.webkit.WebView.setDataDirectorySuffix(WebView.java:2078)
+	org.jnius.NativeInvocationHandler.invoke0(Native Method)
+	org.jnius.NativeInvocationHandler.invoke(SourceFile:30)
+	java.lang.reflect.Proxy.invoke(Proxy.java:1009)
+	$Proxy2.run(Unknown Source)
+	android.os.Handler.handleCallback(Handler.java:995)
+	android.os.Handler.dispatchMessage(Handler.java:103)
+	android.os.Looper.loopOnce(Looper.java:273)
+	android.os.Looper.loop(Looper.java:363)
+	android.app.ActivityThread.main(ActivityThread.java:10060)
+	java.lang.reflect.Method.invoke(Native Method)
+	com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:632)
+	com.android.internal.os.ZygoteInit.main(ZygoteInit.java:975)
+Raccourci: icône créée
+Locky: surcouche créée
+Raccourci: setDataDirectorySuffix: JVM exception occurred: java.lang.IllegalStateException: Can't set data directory suffix: WebView already initialized
+java.lang.IllegalStateException: Can't set data directory suffix: WebView already initialized
+	android.webkit.WebViewFactory.setDataDirectorySuffix(WebViewFactory.java:243)
+	android.webkit.WebView.setDataDirectorySuffix(WebView.java:2078)
+	org.jnius.NativeInvocationHandler.invoke0(Native Method)
+	org.jnius.NativeInvocationHandler.invoke(SourceFile:30)
+	java.lang.reflect.Proxy.invoke(Proxy.java:1009)
+	$Proxy2.run(Unknown Source)
+	android.os.Handler.handleCallback(Handler.java:995)
+	android.os.Handler.dispatchMessage(Handler.java:103)
+	android.os.Looper.loopOnce(Looper.java:273)
+	android.os.Looper.loop(Looper.java:363)
+	android.app.ActivityThread.main(ActivityThread.java:10060)
+	java.lang.reflect.Method.invoke(Native Method)
+	com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:632)
+	com.android.internal.os.ZygoteInit.main(ZygoteInit.java:975)
+Raccourci: icône créée
+Locky: surcouche créée
+Raccourci: setDataDirectorySuffix: JVM exception occurred: java.lang.IllegalStateException: Can't set data directory suffix: WebView already initialized
+java.lang.IllegalStateException: Can't set data directory suffix: WebView already initialized
+	android.webkit.WebViewFactory.setDataDirectorySuffix(WebViewFactory.java:243)
+	android.webkit.WebView.setDataDirectorySuffix(WebView.java:2078)
+	org.jnius.NativeInvocationHandler.invoke0(Native Method)
+	org.jnius.NativeInvocationHandler.invoke(SourceFile:30)
+	java.lang.reflect.Proxy.invoke(Proxy.java:1009)
+	$Proxy2.run(Unknown Source)
+	android.os.Handler.handleCallback(Handler.java:995)
+	android.os.Handler.dispatchMessage(Handler.java:103)
+	android.os.Looper.loopOnce(Looper.java:273)
+	android.os.Looper.loop(Looper.java:363)
+	android.app.ActivityThread.main(ActivityThread.java:10060)
+	java.lang.reflect.Method.invoke(Native Method)
+	com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:632)
+	com.android.internal.os.ZygoteInit.main(ZygoteInit.java:975)
+Raccourci: icône créée
+Locky: surcouche créée
+Raccourci: setDataDirectorySuffix: JVM exception occurred: java.lang.IllegalStateException: Can't set data directory suffix: WebView already initialized
+java.lang.IllegalStateException: Can't set data directory suffix: WebView already initialized
+	android.webkit.WebViewFactory.setDataDirectorySuffix(WebViewFactory.java:243)
+	android.webkit.WebView.setDataDirectorySuffix(WebView.java:2078)
+	org.jnius.NativeInvocationHandler.invoke0(Native Method)
+	org.jnius.NativeInvocationHandler.invoke(SourceFile:30)
+	java.lang.reflect.Proxy.invoke(Proxy.java:1009)
+	$Proxy2.run(Unknown Source)
+	android.os.Handler.handleCallback(Handler.java:995)
+	android.os.Handler.dispatchMessage(Handler.java:103)
+	android.os.Looper.loopOnce(Looper.java:273)
+	android.os.Looper.loop(Looper.java:363)
+	android.app.ActivityThread.main(ActivityThread.java:10060)
+	java.lang.reflect.Method.invoke(Native Method)
+	com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:632)
+	com.android.internal.os.ZygoteInit.main(ZygoteInit.java:975)
+Raccourci: icône créée
+Locky: surcouche créée
+Raccourci: setDataDirectorySuffix: JVM exception occurred: java.lang.IllegalStateException: Can't set data directory suffix: WebView already initialized
+java.lang.IllegalStateException: Can't set data directory suffix: WebView already initialized
+	android.webkit.WebViewFactory.setDataDirectorySuffix(WebViewFactory.java:243)
+	android.webkit.WebView.setDataDirectorySuffix(WebView.java:2078)
+	org.jnius.NativeInvocationHandler.invoke0(Native Method)
+	org.jnius.NativeInvocationHandler.invoke(SourceFile:30)
+	java.lang.reflect.Proxy.invoke(Proxy.java:1009)
+	$Proxy2.run(Unknown Source)
+	android.os.Handler.handleCallback(Handler.java:995)
+	android.os.Handler.dispatchMessage(Handler.java:103)
+	android.os.Looper.loopOnce(Looper.java:273)
+	android.os.Looper.loop(Looper.java:363)
+	android.app.ActivityThread.main(ActivityThread.java:10060)
+	java.lang.reflect.Method.invoke(Native Method)
+	com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:632)
+	com.android.internal.os.ZygoteInit.main(ZygoteInit.java:975)
+Raccourci: icône créée
+Locky: surcouche créée
+Raccourci: setDataDirectorySuffix: JVM exception occurred: java.lang.IllegalStateException: Can't set data directory suffix: WebView already initialized
+java.lang.IllegalStateException: Can't set data directory suffix: WebView already initialized
+	android.webkit.WebViewFactory.setDataDirectorySuffix(WebViewFactory.java:243)
+	android.webkit.WebView.setDataDirectorySuffix(WebView.java:2078)
+	org.jnius.NativeInvocationHandler.invoke0(Native Method)
+	org.jnius.NativeInvocationHandler.invoke(SourceFile:30)
+	java.lang.reflect.Proxy.invoke(Proxy.java:1009)
+	$Proxy2.run(Unknown Source)
+	android.os.Handler.handleCallback(Handler.java:995)
+	android.os.Handler.dispatchMessage(Handler.java:103)
+	android.os.Looper.loopOnce(Looper.java:273)
+	android.os.Looper.loop(Looper.java:363)
+	android.app.ActivityThread.main(ActivityThread.java:10060)
+	java.lang.reflect.Method.invoke(Native Method)
+	com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:632)
+	com.android.internal.os.ZygoteInit.main(ZygoteInit.java:975)
+Raccourci: icône créée
+Locky: surcouche créée
+Raccourci: setDataDirectorySuffix: JVM exception occurred: java.lang.IllegalStateException: Can't set data directory suffix: WebView already initialized
+java.lang.IllegalStateException: Can't set data directory suffix: WebView already initialized
+	android.webkit.WebViewFactory.setDataDirectorySuffix(WebViewFactory.java:243)
+	android.webkit.WebView.setDataDirectorySuffix(WebView.java:2078)
+	org.jnius.NativeInvocationHandler.invoke0(Native Method)
+	org.jnius.NativeInvocationHandler.invoke(SourceFile:30)
+	java.lang.reflect.Proxy.invoke(Proxy.java:1009)
+	$Proxy2.run(Unknown Source)
+	android.os.Handler.handleCallback(Handler.java:995)
+	android.os.Handler.dispatchMessage(Handler.java:103)
+	android.os.Looper.loopOnce(Looper.java:273)
+	android.os.Looper.loop(Looper.java:363)
+	android.app.ActivityThread.main(ActivityThread.java:10060)
+	java.lang.reflect.Method.invoke(Native Method)
+	com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:632)
+	com.android.internal.os.ZygoteInit.main(ZygoteInit.java:975)
+Raccourci: icône créée
+Locky: surcouche créée
+Raccourci: setDataDirectorySuffix: JVM exception occurred: java.lang.IllegalStateException: Can't set data directory suffix: WebView already initialized
+java.lang.IllegalStateException: Can't set data directory suffix: WebView already initialized
+	android.webkit.WebViewFactory.setDataDirectorySuffix(WebViewFactory.java:243)
+	android.webkit.WebView.setDataDirectorySuffix(WebView.java:2078)
+	org.jnius.NativeInvocationHandler.invoke0(Native Method)
+	org.jnius.NativeInvocationHandler.invoke(SourceFile:30)
+	java.lang.reflect.Proxy.invoke(Proxy.java:1009)
+	$Proxy2.run(Unknown Source)
+	android.os.Handler.handleCallback(Handler.java:995)
+	android.os.Handler.dispatchMessage(Handler.java:103)
+	android.os.Looper.loopOnce(Looper.java:273)
+	android.os.Looper.loop(Looper.java:363)
+	android.app.ActivityThread.main(ActivityThread.java:10060)
+	java.lang.reflect.Method.invoke(Native Method)
+	com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:632)
+	com.android.internal.os.ZygoteInit.main(ZygoteInit.java:975)
+Raccourci: icône créée
+Locky: surcouche créée
+Raccourci: setDataDirectorySuffix: JVM exception occurred: java.lang.IllegalStateException: Can't set data directory suffix: WebView already initialized
+java.lang.IllegalStateException: Can't set data directory suffix: WebView already initialized
+	android.webkit.WebViewFactory.setDataDirectorySuffix(WebViewFactory.java:243)
+	android.webkit.WebView.setDataDirectorySuffix(WebView.java:2078)
+	org.jnius.NativeInvocationHandler.invoke0(Native Method)
+	org.jnius.NativeInvocationHandler.invoke(SourceFile:30)
+	java.lang.reflect.Proxy.invoke(Proxy.java:1009)
+	$Proxy2.run(Unknown Source)
+	android.os.Handler.handleCallback(Handler.java:995)
+	android.os.Handler.dispatchMessage(Handler.java:103)
+	android.os.Looper.loopOnce(Looper.java:273)
+	android.os.Looper.loop(Looper.java:363)
+	android.app.ActivityThread.main(ActivityThread.java:10060)
+	java.lang.reflect.Method.invoke(Native Method)
+	com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:632)
+	com.android.internal.os.ZygoteInit.main(ZygoteInit.java:975)
+Raccourci: icône créée
+Locky: surcouche créée
+Raccourci: setDataDirectorySuffix: JVM exception occurred: java.lang.IllegalStateException: Can't set data directory suffix: WebView already initialized
+java.lang.IllegalStateException: Can't set data directory suffix: WebView already initialized
+	android.webkit.WebViewFactory.setDataDirectorySuffix(WebViewFactory.java:243)
+	android.webkit.WebView.setDataDirectorySuffix(WebView.java:2078)
+	org.jnius.NativeInvocationHandler.invoke0(Native Method)
+	org.jnius.NativeInvocationHandler.invoke(SourceFile:30)
+	java.lang.reflect.Proxy.invoke(Proxy.java:1009)
+	$Proxy2.run(Unknown Source)
+	android.os.Handler.handleCallback(Handler.java:995)
+	android.os.Handler.dispatchMessage(Handler.java:103)
+	android.os.Looper.loopOnce(Looper.java:273)
+	android.os.Looper.loop(Looper.java:363)
+	android.app.ActivityThread.main(ActivityThread.java:10060)
+	java.lang.reflect.Method.invoke(Native Method)
+	com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:632)
+	com.android.internal.os.ZygoteInit.main(ZygoteInit.java:975)
+Raccourci: icône créée
+Locky: surcouche créée
+Raccourci: setDataDirectorySuffix: JVM exception occurred: java.lang.IllegalStateException: Can't set data directory suffix: WebView already initialized
+java.lang.IllegalStateException: Can't set data directory suffix: WebView already initialized
+	android.webkit.WebViewFactory.setDataDirectorySuffix(WebViewFactory.java:243)
+	android.webkit.WebView.setDataDirectorySuffix(WebView.java:2078)
+	org.jnius.NativeInvocationHandler.invoke0(Native Method)
+	org.jnius.NativeInvocationHandler.invoke(SourceFile:30)
+	java.lang.reflect.Proxy.invoke(Proxy.java:1009)
+	$Proxy2.run(Unknown Source)
+	android.os.Handler.handleCallback(Handler.java:995)
+	android.os.Handler.dispatchMessage(Handler.java:103)
+	android.os.Looper.loopOnce(Looper.java:273)
+	android.os.Looper.loop(Looper.java:363)
+	android.app.ActivityThread.main(ActivityThread.java:10060)
+	java.lang.reflect.Method.invoke(Native Method)
+	com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:632)
+	com.android.internal.os.ZygoteInit.main(ZygoteInit.java:975)
+Raccourci: icône créée
+Locky: surcouche créée
+Raccourci: setDataDirectorySuffix: JVM exception occurred: java.lang.IllegalStateException: Can't set data directory suffix: WebView already initialized
+java.lang.IllegalStateException: Can't set data directory suffix: WebView already initialized
+	android.webkit.WebViewFactory.setDataDirectorySuffix(WebViewFactory.java:243)
+	android.webkit.WebView.setDataDirectorySuffix(WebView.java:2078)
+	org.jnius.NativeInvocationHandler.invoke0(Native Method)
+	org.jnius.NativeInvocationHandler.invoke(SourceFile:30)
+	java.lang.reflect.Proxy.invoke(Proxy.java:1009)
+	$Proxy2.run(Unknown Source)
+	android.os.Handler.handleCallback(Handler.java:995)
+	android.os.Handler.dispatchMessage(Handler.java:103)
+	android.os.Looper.loopOnce(Looper.java:273)
+	android.os.Looper.loop(Looper.java:363)
+	android.app.ActivityThread.main(ActivityThread.java:10060)
+	java.lang.reflect.Method.invoke(Native Method)
+	com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:632)
+	com.android.internal.os.ZygoteInit.main(ZygoteInit.java:975)
+Raccourci: icône créée
+setDataDirectorySuffix: JVM exception occurred: java.lang.IllegalStateException: Can't set data directory suffix: WebView already initialized
+java.lang.IllegalStateException: Can't set data directory suffix: WebView already initialized
+	android.webkit.WebViewFactory.setDataDirectorySuffix(WebViewFactory.java:243)
+	android.webkit.WebView.setDataDirectorySuffix(WebView.java:2078)
+	org.jnius.NativeInvocationHandler.invoke0(Native Method)
+	org.jnius.NativeInvocationHandler.invoke(SourceFile:30)
+	java.lang.reflect.Proxy.invoke(Proxy.java:1009)
+	$Proxy2.run(Unknown Source)
+	android.os.Handler.handleCallback(Handler.java:995)
+	android.os.Handler.dispatchMessage(Handler.java:103)
+	android.os.Looper.loopOnce(Looper.java:273)
+	android.os.Looper.loop(Looper.java:363)
+	android.app.ActivityThread.main(ActivityThread.java:10060)
+	java.lang.reflect.Method.invoke(Native Method)
+	com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:632)
+	com.android.internal.os.ZygoteInit.main(ZygoteInit.java:975)
+vue ajoutée via addContentView
+WebView native créée
+layout appliqué : x=8 haut=148 702x1275
+état: parent=android.widget.FrameLayout vis=0 affichée=True taille=702x1275 pos=8,148 alpha=1.0 fenêtre_kivy=720x1531 calcul=(8, 148, 702, 1275, True)
+Locky: surcouche créée
+Raccourci: setDataDirectorySuffix: JVM exception occurred: java.lang.IllegalStateException: Can't set data directory suffix: WebView already initialized
+java.lang.IllegalStateException: Can't set data directory suffix: WebView already initialized
+	android.webkit.WebViewFactory.setDataDirectorySuffix(WebViewFactory.java:243)
+	android.webkit.WebView.setDataDirectorySuffix(WebView.java:2078)
+	org.jnius.NativeInvocationHandler.invoke0(Native Method)
+	org.jnius.NativeInvocationHandler.invoke(SourceFile:30)
+	java.lang.reflect.Proxy.invoke(Proxy.java:1009)
+	$Proxy2.run(Unknown Source)
+	android.os.Handler.handleCallback(Handler.java:995)
+	android.os.Handler.dispatchMessage(Handler.java:103)
+	android.os.Looper.loopOnce(Looper.java:273)
+	android.os.Looper.loop(Looper.java:363)
+	android.app.ActivityThread.main(ActivityThread.java:10060)
+	java.lang.reflect.Method.invoke(Native Method)
+	com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:632)
+	com.android.internal.os.ZygoteInit.main(ZygoteInit.java:975)
+Raccourci: icône créée
+setDataDirectorySuffix: JVM exception occurred: java.lang.IllegalStateException: Can't set data directory suffix: WebView already initialized
+java.lang.IllegalStateException: Can't set data directory suffix: WebView already initialized
+	android.webkit.WebViewFactory.setDataDirectorySuffix(WebViewFactory.java:243)
+	android.webkit.WebView.setDataDirectorySuffix(WebView.java:2078)
+	org.jnius.NativeInvocationHandler.invoke0(Native Method)
+	org.jnius.NativeInvocationHandler.invoke(SourceFile:30)
+	java.lang.reflect.Proxy.invoke(Proxy.java:1009)
+	$Proxy2.run(Unknown Source)
+	android.os.Handler.handleCallback(Handler.java:995)
+	android.os.Handler.dispatchMessage(Handler.java:103)
+	android.os.Looper.loopOnce(Looper.java:273)
+	android.os.Looper.loop(Looper.java:363)
+	android.app.ActivityThread.main(ActivityThread.java:10060)
+	java.lang.reflect.Method.invoke(Native Method)
+	com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:632)
+	com.android.internal.os.ZygoteInit.main(ZygoteInit.java:975)
+vue ajoutée via addContentView
+WebView native créée
+layout appliqué : x=8 haut=148 702x1275
+état: parent=android.widget.FrameLayout vis=0 affichée=True taille=702x1275 pos=8,148 alpha=1.0 fenêtre_kivy=720x1531 calcul=(8, 148, 702, 1275, True)
+Locky: surcouche créée
+Raccourci: setDataDirectorySuffix: JVM exception occurred: java.lang.IllegalStateException: Can't set data directory suffix: WebView already initialized
+java.lang.IllegalStateException: Can't set data directory suffix: WebView already initialized
+	android.webkit.WebViewFactory.setDataDirectorySuffix(WebViewFactory.java:243)
+	android.webkit.WebView.setDataDirectorySuffix(WebView.java:2078)
+	org.jnius.NativeInvocationHandler.invoke0(Native Method)
+	org.jnius.NativeInvocationHandler.invoke(SourceFile:30)
+	java.lang.reflect.Proxy.invoke(Proxy.java:1009)
+	$Proxy2.run(Unknown Source)
+	android.os.Handler.handleCallback(Handler.java:995)
+	android.os.Handler.dispatchMessage(Handler.java:103)
+	android.os.Looper.loopOnce(Looper.java:273)
+	android.os.Looper.loop(Looper.java:363)
+	android.app.ActivityThread.main(ActivityThread.java:10060)
+	java.lang.reflect.Method.invoke(Native Method)
+	com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:632)
+	com.android.internal.os.ZygoteInit.main(ZygoteInit.java:975)
+Raccourci: icône créée
+Locky: surcouche créée
+Raccourci: setDataDirectorySuffix: JVM exception occurred: java.lang.IllegalStateException: Can't set data directory suffix: WebView already initialized
+java.lang.IllegalStateException: Can't set data directory suffix: WebView already initialized
+	android.webkit.WebViewFactory.setDataDirectorySuffix(WebViewFactory.java:243)
+	android.webkit.WebView.setDataDirectorySuffix(WebView.java:2078)
+	org.jnius.NativeInvocationHandler.invoke0(Native Method)
+	org.jnius.NativeInvocationHandler.invoke(SourceFile:30)
+	java.lang.reflect.Proxy.invoke(Proxy.java:1009)
+	$Proxy2.run(Unknown Source)
+	android.os.Handler.handleCallback(Handler.java:995)
+	android.os.Handler.dispatchMessage(Handler.java:103)
+	android.os.Looper.loopOnce(Looper.java:273)
+	android.os.Looper.loop(Looper.java:363)
+	android.app.ActivityThread.main(ActivityThread.java:10060)
+	java.lang.reflect.Method.invoke(Native Method)
+	com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:632)
+	com.android.internal.os.ZygoteInit.main(ZygoteInit.java:975)
+Raccourci: icône créée
+Locky: surcouche créée
+Raccourci: setDataDirectorySuffix: JVM exception occurred: java.lang.IllegalStateException: Can't set data directory suffix: WebView already initialized
+java.lang.IllegalStateException: Can't set data directory suffix: WebView already initialized
+	android.webkit.WebViewFactory.setDataDirectorySuffix(WebViewFactory.java:243)
+	android.webkit.WebView.setDataDirectorySuffix(WebView.java:2078)
+	org.jnius.NativeInvocationHandler.invoke0(Native Method)
+	org.jnius.NativeInvocationHandler.invoke(SourceFile:30)
+	java.lang.reflect.Proxy.invoke(Proxy.java:1009)
+	$Proxy2.run(Unknown Source)
+	android.os.Handler.handleCallback(Handler.java:995)
+	android.os.Handler.dispatchMessage(Handler.java:103)
+	android.os.Looper.loopOnce(Looper.java:273)
+	android.os.Looper.loop(Looper.java:363)
+	android.app.ActivityThread.main(ActivityThread.java:10060)
+	java.lang.reflect.Method.invoke(Native Method)
+	com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:632)
+	com.android.internal.os.ZygoteInit.main(ZygoteInit.java:975)
+Raccourci: icône créée
+Locky: surcouche créée
+Raccourci: setDataDirectorySuffix: JVM exception occurred: java.lang.IllegalStateException: Can't set data directory suffix: WebView already initialized
+java.lang.IllegalStateException: Can't set data directory suffix: WebView already initialized
+	android.webkit.WebViewFactory.setDataDirectorySuffix(WebViewFactory.java:243)
+	android.webkit.WebView.setDataDirectorySuffix(WebView.java:2078)
+	org.jnius.NativeInvocationHandler.invoke0(Native Method)
+	org.jnius.NativeInvocationHandler.invoke(SourceFile:30)
+	java.lang.reflect.Proxy.invoke(Proxy.java:1009)
+	$Proxy2.run(Unknown Source)
+	android.os.Handler.handleCallback(Handler.java:995)
+	android.os.Handler.dispatchMessage(Handler.java:103)
+	android.os.Looper.loopOnce(Looper.java:273)
+	android.os.Looper.loop(Looper.java:363)
+	android.app.ActivityThread.main(ActivityThread.java:10060)
+	java.lang.reflect.Method.invoke(Native Method)
+	com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:632)
+	com.android.internal.os.ZygoteInit.main(ZygoteInit.java:975)
+Raccourci: icône créée
+Locky: surcouche créée
+Raccourci: setDataDirectorySuffix: JVM exception occurred: java.lang.IllegalStateException: Can't set data directory suffix: WebView already initialized
+java.lang.IllegalStateException: Can't set data directory suffix: WebView already initialized
+	android.webkit.WebViewFactory.setDataDirectorySuffix(WebViewFactory.java:243)
+	android.webkit.WebView.setDataDirectorySuffix(WebView.java:2078)
+	org.jnius.NativeInvocationHandler.invoke0(Native Method)
+	org.jnius.NativeInvocationHandler.invoke(SourceFile:30)
+	java.lang.reflect.Proxy.invoke(Proxy.java:1009)
+	$Proxy2.run(Unknown Source)
+	android.os.Handler.handleCallback(Handler.java:995)
+	android.os.Handler.dispatchMessage(Handler.java:103)
+	android.os.Looper.loopOnce(Looper.java:273)
+	android.os.Looper.loop(Looper.java:363)
+	android.app.ActivityThread.main(ActivityThread.java:10060)
+	java.lang.reflect.Method.invoke(Native Method)
+	com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:632)
+	com.android.internal.os.ZygoteInit.main(ZygoteInit.java:975)
+Raccourci: icône créée
+Locky: surcouche créée
+Raccourci: setDataDirectorySuffix: JVM exception occurred: java.lang.IllegalStateException: Can't set data directory suffix: WebView already initialized
+java.lang.IllegalStateException: Can't set data directory suffix: WebView already initialized
+	android.webkit.WebViewFactory.setDataDirectorySuffix(WebViewFactory.java:243)
+	android.webkit.WebView.setDataDirectorySuffix(WebView.java:2078)
+	org.jnius.NativeInvocationHandler.invoke0(Native Method)
+	org.jnius.NativeInvocationHandler.invoke(SourceFile:30)
+	java.lang.reflect.Proxy.invoke(Proxy.java:1009)
+	$Proxy2.run(Unknown Source)
+	android.os.Handler.handleCallback(Handler.java:995)
+	android.os.Handler.dispatchMessage(Handler.java:103)
+	android.os.Looper.loopOnce(Looper.java:273)
+	android.os.Looper.loop(Looper.java:363)
+	android.app.ActivityThread.main(ActivityThread.java:10060)
+	java.lang.reflect.Method.invoke(Native Method)
+	com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:632)
+	com.android.internal.os.ZygoteInit.main(ZygoteInit.java:975)
+Raccourci: icône créée
+Locky: surcouche créée
+Raccourci: setDataDirectorySuffix: JVM exception occurred: java.lang.IllegalStateException: Can't set data directory suffix: WebView already initialized
+java.lang.IllegalStateException: Can't set data directory suffix: WebView already initialized
+	android.webkit.WebViewFactory.setDataDirectorySuffix(WebViewFactory.java:243)
+	android.webkit.WebView.setDataDirectorySuffix(WebView.java:2078)
+	org.jnius.NativeInvocationHandler.invoke0(Native Method)
+	org.jnius.NativeInvocationHandler.invoke(SourceFile:30)
+	java.lang.reflect.Proxy.invoke(Proxy.java:1009)
+	$Proxy2.run(Unknown Source)
+	android.os.Handler.handleCallback(Handler.java:995)
+	android.os.Handler.dispatchMessage(Handler.java:103)
+	android.os.Looper.loopOnce(Looper.java:273)
+	android.os.Looper.loop(Looper.java:363)
+	android.app.ActivityThread.main(ActivityThread.java:10060)
+	java.lang.reflect.Method.invoke(Native Method)
+	com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:632)
+	com.android.internal.os.ZygoteInit.main(ZygoteInit.java:975)
+Raccourci: icône créée
+Locky: surcouche créée
+Raccourci: setDataDirectorySuffix: JVM exception occurred: java.lang.IllegalStateException: Can't set data directory suffix: WebView already initialized
+java.lang.IllegalStateException: Can't set data directory suffix: WebView already initialized
+	android.webkit.WebViewFactory.setDataDirectorySuffix(WebViewFactory.java:243)
+	android.webkit.WebView.setDataDirectorySuffix(WebView.java:2078)
+	org.jnius.NativeInvocationHandler.invoke0(Native Method)
+	org.jnius.NativeInvocationHandler.invoke(SourceFile:30)
+	java.lang.reflect.Proxy.invoke(Proxy.java:1009)
+	$Proxy2.run(Unknown Source)
+	android.os.Handler.handleCallback(Handler.java:995)
+	android.os.Handler.dispatchMessage(Handler.java:103)
+	android.os.Looper.loopOnce(Looper.java:273)
+	android.os.Looper.loop(Looper.java:363)
+	android.app.ActivityThread.main(ActivityThread.java:10060)
+	java.lang.reflect.Method.invoke(Native Method)
+	com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:632)
+	com.android.internal.os.ZygoteInit.main(ZygoteInit.java:975)
+Raccourci: icône créée

@@ -48,14 +48,14 @@ def pistes_du_dossier(sous):
 class FonctionsAudioContexte:
 
     # ------------------------------------------------------------------ effets
-    def _reg(self, cle):
+    def _reg_son(self, cle):
         try:
             return bool(self.reglage(cle))
         except Exception:
             return True
 
     def _jouer_son(self, nom, volume=0.8):
-        if not self._reg("fanfares"):
+        if not self._reg_son("fanfares"):
             return
         try:
             from en_ligne import SoundManager
@@ -118,7 +118,7 @@ class FonctionsAudioContexte:
     def musique_contexte(self, sous, pistes=None):
         """Boucle la musique du dossier `sous` ; ne relance rien si c'est déjà elle. Dossier vide : on ne change rien."""
         pistes = pistes or pistes_du_dossier(sous)
-        if not pistes or not self._musique_active() or not self._reg("musique_contexte"):
+        if not pistes or not self._musique_active() or not self._reg_son("musique_contexte"):
             return False
         if getattr(self, "_musique_ctx", None) == sous and getattr(self, "sound", None) and self.sound.state == "play":
             return True

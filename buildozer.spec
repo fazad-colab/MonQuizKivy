@@ -10,7 +10,7 @@ source.include_patterns = Katex/*,Katex/contrib/*,Katex/fonts/*,sons/*,musiques/
 # site web, documentation et surtout email_config.json (mot de passe SMTP) et les clés de signature.
 source.exclude_patterns = flask_app.py,*_serveur.py,wsgi_pythonanywhere.py,test_*.py,smoke.py,admin_studio.html,email_config.json,*.keystore,*.md,LISEZ_MOI*,site/*,serveur/*,tests/*,outils/*,.github/*
 
-version = 1.8.0
+version = 1.9.0
 requirements = python3,kivy,plyer@https://github.com/kivy/plyer/archive/master.zip,pillow,android,pyjnius,requests,urllib3,certifi,idna,chardet
 
 

@@ -45,6 +45,13 @@ body.m-rang #rang,body.m-rangm #rang{display:block}
 .rg .sub{margin-top:12px;font-size:12px;color:#cfd2f5;line-height:1.6;animation:monte .6s calc(var(--d,0s) + .8s) both}
 .rg .jau{width:min(80vw,320px);margin-top:12px;animation:monte .6s calc(var(--d,0s) + .95s) both}
 .rg .go{margin-top:18px;font-size:11px;letter-spacing:.3em;color:var(--mut);opacity:0;animation:clig 1.4s calc(var(--d,0s) + 1.6s) infinite}
+.ff{position:fixed;pointer-events:none;mix-blend-mode:screen;opacity:0}
+.ff.a,.ff.b{left:-30%;width:160%;height:34px;background:linear-gradient(90deg,transparent,var(--pc),#fff,var(--pc),transparent);animation:ffa .9s cubic-bezier(.1,.8,.2,1) var(--d) both}
+.ff.a{top:30%}.ff.b{top:56%;animation-name:ffb}
+.ff.c{top:0;bottom:0;left:35%;width:30%;background:linear-gradient(90deg,transparent,var(--pc),transparent);animation:ffc 1.6s ease-out var(--d) both}
+@keyframes ffa{0%{opacity:1;transform:translateX(-100%) rotate(-12deg)}100%{opacity:.25;transform:rotate(-12deg)}}
+@keyframes ffb{0%{opacity:1;transform:translateX(100%) rotate(-12deg)}100%{opacity:.25;transform:rotate(-12deg)}}
+@keyframes ffc{0%{opacity:1;transform:scaleX(.05)}30%{transform:scaleX(1.6)}100%{opacity:.18;transform:none}}
 @keyframes monte{from{transform:translateY(18px);opacity:0}to{transform:none;opacity:1}}
 @keyframes clig{0%,100%{opacity:1}50%{opacity:.25}}
 .div{display:inline-block;margin-top:8px;padding:4px 12px;border:1px solid var(--pc);color:var(--pc);font-size:11px;letter-spacing:.25em;border-radius:3px;animation:monte .6s calc(var(--d,0s) + .3s) both,puls 1.4s calc(var(--d,0s) + 1s) infinite}
@@ -165,6 +172,7 @@ var R=(function(){
     var r={i:p.idx,n:p.nom,t:p.tier,v:p.niv,b:p.b,col:p.col};
     var jau=pal(p.replay?100:Math.round(100*p.rp_in/Math.max(1,p.seuil)),'pt',20,'g');
     $('rg').innerHTML=
+      (p.mini?'':'<i class="ff c"></i><i class="ff a"></i><i class="ff b"></i>')+
       '<div class="bwrap"><div class="onde"></div><div class="onde b"></div>'+badge(r,p.mini?84:200)+(p.mini?'':'<div class="brille"></div>')+'</div>'+
       '<div class="txt"><div class="top">'+(p.replay?'// REPLAY · RANG DÉBLOQUÉ //':'// NOUVEAU RANG DÉBLOQUÉ //')+'</div><h1>'+(p.division?'NOUVELLE DIVISION':'PROMOTION')+'</h1>'+
       (p.division&&!p.mini?'<div class="div">'+esc(p.tier.toUpperCase())+'</div>':'')+

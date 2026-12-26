@@ -1,0 +1,7 @@
+{
+  "host": "smtp.gmail.com",
+  "port": 587,
+  "user": "omnimath.dev@gmail.com",
+  "pass": "jai le metrais plutard car je veut pas que tu le vois",
+  "from": "omnimath.dev@gmail.com"
+}
