@@ -175,7 +175,7 @@ class FonctionsSucces:
             if rec:
                 etat, tag, ic = None, "RÉCLAMÉ", "✅"
             elif att:
-                etat, tag, ic, dispo = None, "À RÉCLAMER", "🎁"
+                etat, tag, ic, dispo = None, "À RÉCLAMER", "🎁", True
             else:
                 etat, tag, ic = "lock", "INCOMPLET", "🔒"
             items.append({"t": "%d points" % seuil, "d": txt, "i": ic, "col": AMBRE if att else "#5b5f86", "tag": tag, "etat": etat,
