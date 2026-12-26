@@ -2,7 +2,7 @@
 
 > **Une application mobile Android éducative et interactive conçue pour accompagner les élèves et étudiants comoriens dans l'apprentissage et la maîtrise des mathématiques.**
 
-![Version](https://img.shields.io/badge/version-1.7.0-blue)
+![Version](https://img.shields.io/badge/version-1.9.0-blue)
 ![Python](https://img.shields.io/badge/Python-3.10+-yellow)
 ![Kivy](https://img.shields.io/badge/Kivy-Android-green)
 ![License](https://img.shields.io/badge/License-Tous%20droits%20r%C3%A9serv%C3%A9s-red)
@@ -13,7 +13,25 @@
 
 **Math Quiz Comores** est une application Android développée en **Python** avec le framework **Kivy**. Elle propose une expérience d'apprentissage dynamique grâce à un rendu formel d'équations mathématiques, un système de progression motivant, un mode multijoueur et un assistant intelligent.
 
-L'application couvre les programmes du **Collège (6ème à 3ème)**, du **Lycée (2nde à Terminale)** et de l'**Université (L1 MPC)**.
+L'application couvre les programmes du **Primaire (CP au CM2)**, du **Collège (6ème à 3ème)**, du **Lycée (2nde à Terminale)** et de l'**Université (L1 MPC)**.
+
+---
+
+## 🚀 Nouveautés jusqu'à la v1.9.0
+
+### v1.9.0
+* 🛠️ Correction d'un plantage au démarrage.
+* 🎵 Au moins 4 musiques par contexte (hors ouverture).
+* ⚡ Promotion de rang avec bandes diagonales et colonne de lumière.
+
+### v1.8.0
+* 📷 **Scanner-correcteur :** un exercice entier (photo ou saisie) corrigé question par question.
+* 🏆 **Salle des Rangs & Statistiques :** trophées, réalisations, statistiques et classement réunis, nouveau profil et nouveau dock.
+* 🎁 Récompenses pour les défis résolus et les propositions validées.
+* 🐞 Signalement automatique des bugs, sans donnée personnelle, désactivable.
+* 📈 Graphes avec domaine de définition saisissable.
+* 🔊 Fanfares de rang, sons de récompense et musique selon l'écran.
+* ⌨️ La page ne remonte plus à l'ouverture du clavier.
 
 ---
 
@@ -29,6 +47,11 @@ L'application couvre les programmes du **Collège (6ème à 3ème)**, du **Lycé
   * *Même téléphone* (2 à 4 joueurs).
   * *Salles en ligne* (affrontez des amis avec un code).
   * *Mode Classe* (le professeur crée une session, les élèves rejoignent avec un code PIN).
+* 🧊 **Laboratoire 3D :** fonctions, surfaces, dérivées, intégrales, suites, séries et théorèmes en animation.
+* 📈 **Graphes :** traceur de courbes, racines et extremums.
+* 📷 **Scanner-correcteur d'énoncés :** photo lue sans Internet, puis correction détaillée, études de fonctions comprises.
+* ✍️ **Atelier de calcul :** calculs ligne par ligne avec clavier mathématique.
+* 🧮 **Calculatrice adaptée :** bâtonnets en CP, opérations posées du CE1 au CM2.
 * 🤖 **Mascotte Interactive (Locky) :** Un compagnon virtuel (menu "dark web", calculatrice scientifique intégrée) pour guider et encourager l'utilisateur.
 * 🌐 **Assistant IA (Gemini) :** Génération de questions à la volée et discussion de suivi pour aider à la compréhension.
 
@@ -93,16 +116,18 @@ pip install -r requirements.txt
 # 3. Lancer l'application
 python main.py
 ```
-🇰🇲 Auteur & Vision
 
-Projet conçu et développé par Fazad Nassur (Moroni, Comores).
+---
 
-· 🌐 Site web : Omnimath
-· 💬 Communauté WhatsApp : Rejoindre le groupe
-· 🎥 YouTube : @Omnimath.14
+## 🇰🇲 Auteur & Vision
 
-Objectif : Démocratiser l'excellence scientifique par le numérique, offrir des outils modernes et adaptés aux réalités locales, et promouvoir l'innovation technologique aux Comores.
+Projet conçu et développé par **Fazad Nassur** (Moroni, Comores).
 
+* 🌐 Site web : [Omnimath](https://fazad-colab.github.io/Omnimath.dev/)
+* 💬 Communauté WhatsApp : [Rejoindre le groupe](https://chat.whatsapp.com/FlcaUC6BTroDBzZ3ZujlVx)
+* 🎥 YouTube : [@Omnimath.14](https://www.youtube.com/@Omnimath.14)
+
+**Objectif :** Démocratiser l'excellence scientifique par le numérique, offrir des outils modernes et adaptés aux réalités locales, et promouvoir l'innovation technologique aux Comores.
 
 <p align="center">
   <i>© 2026 Fazad Nassur / Omnimath. Tous droits réservés.</i>
